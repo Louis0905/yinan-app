@@ -1323,6 +1323,10 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
           <div class="m-title" data-i18n="add_med_title">➕ 新增藥物</div>
           <div class="m-sub" data-i18n="add_med_sub">填寫藥物資訊</div>
           <div class="form-field">
+            <div class="ff-label" data-i18n="med_chip_hint" style="color:var(--g500);font-size:12px;">👇 點選常用藥品，只需修改服藥時間</div>
+            <div id="med-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px;"></div>
+          </div>
+          <div class="form-field">
             <div class="ff-label" data-i18n="med_name_label">藥物名稱</div>
             <input class="ff-input" id="new-med-name" type="text" placeholder="例：高血壓藥、維生素D…" data-i18n-ph="med_name_example">
           </div>
@@ -1334,6 +1338,10 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
             <div class="ff-label" data-i18n="med_time_label">服藥時間</div>
             <input class="ff-input" id="new-med-time" type="text" placeholder="例：08:00" data-i18n-ph="med_time_example">
           </div>
+          <label class="form-field" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="new-med-critical" style="width:18px;height:18px;flex-shrink:0;">
+            <span data-i18n="med_critical_label" style="font-size:13px;color:var(--g700);">⚠️ 重要藥（較早通知家屬）</span>
+          </label>
           <div style="display:flex;gap:10px;margin-top:4px;">
             <button class="ma-p" onclick="addNewMed()" data-i18n="confirm_add">✅ 確認新增</button>
             <button class="ma-s" onclick="closeAddMedModal()" data-i18n="cancel_btn">取消</button>
@@ -3246,9 +3254,15 @@ async function checkServer() {
       if (!localProfile) {
         try { const ps = JSON.parse(localStorage.getItem('yinan_profiles') || '[]'); localProfile = ps.length === 1 ? ps[0] : null; } catch(e) {}
       }
+      const localMeds = dbLoad().meds;   // 用藥清單：伺服器上沒有時，保留本機的並補傳
+      const serverMeds = JSON.stringify((sd && Array.isArray(sd.meds)) ? sd.meds : []);
       if (sd && !(serverEmpty && localHas)) {
+        if (Array.isArray(localMeds) && !(Array.isArray(sd.meds) && sd.meds.length)) sd.meds = localMeds;
         localStorage.setItem(DB_KEY, JSON.stringify(sd));
         console.log('✅ 已從伺服器同步資料');
+      }
+      if (!FAMILY_MODE && Array.isArray(localMeds) && JSON.stringify(localMeds) !== serverMeds) {
+        postToServer('/meds', { meds: localMeds });
       }
       // 伺服器上沒有個人檔案（例如建立檔案時還沒設定密語），但本機有 → 補傳上去，家屬端才看得到。
       // 用 synced 事件，不會像 completed 那樣清掉伺服器上的紀錄。
@@ -3427,6 +3441,12 @@ function dbInit() {
     } else {
       syncStressUI('', '', false);
     }
+  }
+
+  // 還原用藥清單（使用者新增或刪除過藥品後才會有；沒有則沿用預設範例）
+  if (Array.isArray(db.meds)) {
+    medList = db.meds.map(m => ({ id: m.id, name: m.name, dose: m.dose, time: m.time, critical: !!m.critical, taken: false }));
+    nextMedId = medList.length ? Math.max(...medList.map(m => m.id)) + 1 : 1;
   }
 
   // 還原用藥（今日已服）
@@ -3649,12 +3669,9 @@ setTimeout(() => {
 // ════════════════════════════════════════
 // 💊 用藥系統（動態藥物列表）
 // ════════════════════════════════════════
-let medList = [
-  { id:1, name:'高血壓藥', dose:'1顆｜飯後',       time:'08:00', taken:false },
-  { id:2, name:'胃藥',     dose:'2顆｜飯後30分鐘', time:'12:00', taken:false },
-  { id:3, name:'降血糖藥', dose:'1顆｜飯前',       time:'18:00', taken:false },
-];
-let nextMedId = 4;
+// 用藥清單預設為空，由使用者自行新增（避免示範藥品被當成真的藥而觸發未服藥通知）
+let medList = [];
+let nextMedId = 1;
 let currentMedId = null;
 let medHistoryOpen = false;
 
@@ -3702,6 +3719,7 @@ function renderMedPage() {
   const prog = document.getElementById('med-progress-badge');
   if (prog) { prog.textContent = `${done}/${total} ${t('med_done')}`; prog.style.background = done===total ? 'rgba(56,161,105,0.25)' : 'rgba(255,255,255,0.2)'; }
   const sorted = [...medList].sort((a,b) => a.time.localeCompare(b.time));
+  if (!sorted.length) { container.innerHTML = `<div style="text-align:center;color:var(--g500);padding:28px 12px;font-size:14px;">💊<br>${t('med_empty_hint')}</div>`; return; }
   container.innerHTML = sorted.map(med => {
     const [mh, mm] = med.time.split(':').map(Number);
     const medMinutes = mh * 60 + mm;
@@ -3716,7 +3734,7 @@ function renderMedPage() {
       <div class="time-lbl">⏰ ${esc(med.time)}${nowBadge}</div>
       <div class="med-row" ${onclick} style="${med.taken?'opacity:0.6':''}${isNow?';border-left:3px solid var(--red);':''}">
         <div class="med-ico ${icoCls}">💊</div>
-        <div style="flex:1;min-width:0;"><div class="med-n">${esc(trSeed(med.name))}</div><div class="med-d">${esc(trSeed(med.dose))}</div></div>
+        <div style="flex:1;min-width:0;"><div class="med-n">${esc(trSeed(med.name))}</div><div class="med-d">${esc(trSeed(med.dose))}${med.critical ? ' · ⚠️' + esc(t('med_critical_tag')) : ''}</div></div>
         <div style="display:flex;gap:6px;align-items:center;">
           <button class="med-tag ${tagCls}" ${onclick} style="pointer-events:${med.taken?'none':'auto'}">${tagTxt}</button>
           <button onclick="deleteMed(${med.id},event)" style="width:24px;height:24px;border-radius:50%;background:var(--red-l);border:none;color:var(--red);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;">✕</button>
@@ -3756,11 +3774,41 @@ function confirmMedTaken() { confirmMedById(); }
 function deleteMed(id, e) {
   e.stopPropagation();
   medList = medList.filter(m => m.id !== id);
+  saveMeds();
   renderMedPage();
   showToast(t('med_removed_toast'));
 }
+// 用藥清單存到本機資料庫，並同步到後端（後端依清單判斷「逾時未服藥」並以 LINE 通知家屬）
+function medListForSave() { return medList.map(m => ({ id: m.id, name: m.name, dose: m.dose, time: m.time, critical: !!m.critical })); }
+function saveMeds() {
+  const list = medListForSave();
+  dbSet('meds', list);
+  postToServer('/meds', { meds: list });
+}
 
-function openAddMedModal() { document.getElementById('add-med-modal').classList.add('on'); document.getElementById('new-med-name').value=''; document.getElementById('new-med-dose').value=''; document.getElementById('new-med-time').value=''; }
+
+const MED_PRESETS = [
+  { k:'medtag_1', time:'08:00', critical:false },
+  { k:'medtag_2', time:'08:00', critical:true  },
+  { k:'medtag_3', time:'08:00', critical:true  },
+  { k:'medtag_4', time:'20:00', critical:true  },
+  { k:'medtag_5', time:'12:00', critical:false },
+  { k:'medtag_6', time:'09:00', critical:false },
+  { k:'medtag_7', time:'09:00', critical:false },
+];
+function renderMedChips() {
+  const box = document.getElementById('med-chips');
+  if (!box) return;
+  box.innerHTML = MED_PRESETS.map((p,i) => `<button type="button" onclick="pickMedPreset(${i})" style="border:1px solid var(--g300,#ccc);background:#fff;border-radius:16px;padding:6px 12px;font-size:13px;cursor:pointer;">${t(p.k)}${p.critical?' ⚠️':''}</button>`).join('');
+}
+function pickMedPreset(i) {
+  const p = MED_PRESETS[i]; if (!p) return;
+  document.getElementById('new-med-name').value = t(p.k);
+  document.getElementById('new-med-time').value = p.time;
+  const mc = document.getElementById('new-med-critical'); if (mc) mc.checked = p.critical;
+  const ti = document.getElementById('new-med-time'); ti.focus(); try { ti.select(); } catch(e) {}
+}
+function openAddMedModal() { renderMedChips(); document.getElementById('add-med-modal').classList.add('on'); document.getElementById('new-med-name').value=''; document.getElementById('new-med-dose').value=''; document.getElementById('new-med-time').value=''; const mc=document.getElementById('new-med-critical'); if (mc) mc.checked=false; }
 function closeAddMedModal(e) { if (!e || e.target === document.getElementById('add-med-modal')) document.getElementById('add-med-modal').classList.remove('on'); }
 
 function addNewMed() {
@@ -3768,7 +3816,14 @@ function addNewMed() {
   const dose = document.getElementById('new-med-dose').value.trim();
   const time = document.getElementById('new-med-time').value.trim();
   if (!name) { showToast(t('enter_med_name_toast')); return; }
-  medList.push({ id: nextMedId++, name, dose: dose || t('as_prescribed'), time: time || '08:00', taken: false });
+  // 服藥時間：接受 8:00 或 08:00，統一成 HH:MM；後端依此判斷逾時未服藥
+  let tm = time || '08:00';
+  const mt = /^(\d{1,2})[:：](\d{2})$/.exec(tm);
+  if (!mt || +mt[1] > 23 || +mt[2] > 59) { showToast(t('med_time_invalid')); return; }
+  tm = String(+mt[1]).padStart(2, '0') + ':' + mt[2];
+  const critical = !!(document.getElementById('new-med-critical') && document.getElementById('new-med-critical').checked);
+  medList.push({ id: nextMedId++, name, dose: dose || t('as_prescribed'), time: tm, taken: false, critical });
+  saveMeds();
   document.getElementById('add-med-modal').classList.remove('on');
   renderMedPage();
   showToast(t('added_generic_toast').replace('{name}', name));
@@ -5787,6 +5842,18 @@ const LANGS = {
     'notify_stress': '🧠 压力偏高',
     'notify_bp': '❤️ 血压异常',
     'notify_med': '💊 未服药',
+    'med_critical_label': '⚠️ 重要药（较早通知家属）',
+    'medtag_1': '高血压药',
+    'medtag_2': '降血糖药',
+    'medtag_3': '心脏药',
+    'medtag_4': '抗凝血药',
+    'medtag_5': '胃药',
+    'medtag_6': '维生素D',
+    'medtag_7': '钙片',
+    'med_chip_hint': '👇 点选常用药品，只需修改服药时间',
+    'med_empty_hint': '还没有药物，点下方「新增药物」开始设定',
+    'med_critical_tag': '重要药',
+    'med_time_invalid': '⚠️ 服药时间请输入如 08:00',
     'phone_label': '电话号码（选填）',
     'conditions_label': '特殊状况（可多选）',
     'mob_independent': '可独立行动',
@@ -5920,6 +5987,18 @@ const LANGS = {
     'notify_stress': '🧠 壓力偏高',
     'notify_bp': '❤️ 血壓異常',
     'notify_med': '💊 未服藥',
+    'med_critical_label': '⚠️ 重要藥（較早通知家屬）',
+    'medtag_1': '高血壓藥',
+    'medtag_2': '降血糖藥',
+    'medtag_3': '心臟藥',
+    'medtag_4': '抗凝血藥',
+    'medtag_5': '胃藥',
+    'medtag_6': '維生素D',
+    'medtag_7': '鈣片',
+    'med_chip_hint': '👇 點選常用藥品，只需修改服藥時間',
+    'med_empty_hint': '還沒有藥物，點下方「新增藥物」開始設定',
+    'med_critical_tag': '重要藥',
+    'med_time_invalid': '⚠️ 服藥時間請輸入如 08:00',
     'phone_label': '電話號碼（選填）',
     'conditions_label': '特殊狀況（可複選）',
     'mob_independent': '可獨立行動',
@@ -6166,7 +6245,7 @@ const LANGS = {
     talk_translate_fail: '⚠️ 翻譯失敗，請確認網路連線，或改用下方常用句子',
     talk_tts_unsupported_toast: '⚠️ 此裝置不支援語音朗讀',
 
-    privacy_required_toast: '⚠️ 須同意隱私政策才能使用', remind_later_toast: '⏰ 30分鐘後再提醒',
+    privacy_required_toast: '⚠️ 須同意隱私政策才能使用', remind_later_toast: '⏰ 請稍後記得服藥',
     pdf_exporting_toast: '📄 PDF 匯出中…', share_line_toast: '💬 分享至 LINE',
     contact_failed_toast: '⚠️ 通知未送出，請直接電話聯繫', caregiver_notified_toast: '📞 已通知照護人員', call_1966_toast: '📞 請撥打 1966 長照服務專線',
     select_status_first_toast: '⚠️ 請先選擇今天的狀態！', stress_recorded_toast: '✅ 今日壓力狀態已記錄！',
@@ -6246,7 +6325,7 @@ const LANGS = {
 
     asmnt_start_label: '開始評估', asmnt_complete_label: '完成！', asmnt_step_label: '步驟 {step} / {total}',
     sug_silence: '異常沉默偵測：超過 {h} 小時無 APP 互動自動通知家屬',
-    sug_med_freq: '用藥提醒頻率加強，確認前每 15 分鐘重複提醒', sug_big_text: '介面文字放大，減少操作步驟',
+    sug_med_freq: '用藥提醒加強，逾時未確認會通知家屬', sug_big_text: '介面文字放大，減少操作步驟',
     sug_sos_pin: 'SOS 按鈕固定顯示於首頁最上方，字體加大', sug_bp_alert: '健康報表啟用血壓 / 血糖異常閾值警示',
     sug_basic_med: '基本用藥提醒與每週喘息計畫', sug_stress_trend: '壓力燈號每日記錄，月度趨勢分析',
     sug_family_dashboard: '家屬儀表板：每日活動摘要每晚自動傳送至 LINE',
@@ -6420,7 +6499,7 @@ const LANGS = {
     talk_translate_fail: '⚠️ 翻译失败，请确认网络连线，或改用下方常用句子',
     talk_tts_unsupported_toast: '⚠️ 此装置不支持语音朗读',
 
-    privacy_required_toast: '⚠️ 须同意隐私政策才能使用', remind_later_toast: '⏰ 30分钟后再提醒',
+    privacy_required_toast: '⚠️ 须同意隐私政策才能使用', remind_later_toast: '⏰ 请稍后记得服药',
     pdf_exporting_toast: '📄 PDF 汇出中…', share_line_toast: '💬 分享至 LINE',
     contact_failed_toast: '⚠️ 通知未送出，请直接电话联系', caregiver_notified_toast: '📞 已通知护理人员', call_1966_toast: '📞 请拨打 1966 长照服务专线',
     select_status_first_toast: '⚠️ 请先选择今天的状态！', stress_recorded_toast: '✅ 今日压力状态已记录！',
@@ -6500,7 +6579,7 @@ const LANGS = {
 
     asmnt_start_label: '开始评估', asmnt_complete_label: '完成！', asmnt_step_label: '步骤 {step} / {total}',
     sug_silence: '异常沉默侦测：超过 {h} 小时无 APP 互动自动通知家属',
-    sug_med_freq: '用药提醒频率加强，确认前每 15 分钟重复提醒', sug_big_text: '界面文字放大，减少操作步骤',
+    sug_med_freq: '用药提醒加强，逾时未确认会通知家属', sug_big_text: '界面文字放大，减少操作步骤',
     sug_sos_pin: 'SOS 按钮固定显示于首页最上方，字体加大', sug_bp_alert: '健康报表启用血压 / 血糖异常阈值警示',
     sug_basic_med: '基本用药提醒与每周喘息计划', sug_stress_trend: '压力灯号每日记录，月度趋势分析',
     sug_family_dashboard: '家属仪表板：每日活动摘要每晚自动传送至 LINE',
@@ -6556,6 +6635,18 @@ const LANGS = {
     'notify_stress': '🧠 压力偏高',
     'notify_bp': '❤️ 血压异常',
     'notify_med': '💊 未服药',
+    'med_critical_label': '⚠️ 重要药（较早通知家属）',
+    'medtag_1': '高血压药',
+    'medtag_2': '降血糖药',
+    'medtag_3': '心脏药',
+    'medtag_4': '抗凝血药',
+    'medtag_5': '胃药',
+    'medtag_6': '维生素D',
+    'medtag_7': '钙片',
+    'med_chip_hint': '👇 点选常用药品，只需修改服药时间',
+    'med_empty_hint': '还没有药物，点下方「新增药物」开始设定',
+    'med_critical_tag': '重要药',
+    'med_time_invalid': '⚠️ 服药时间请输入如 08:00',
     'phone_label': '电话号码（选填）',
     'conditions_label': '特殊状况（可多选）',
     'mob_independent': '可独立行动',
@@ -6751,6 +6842,18 @@ const LANGS = {
     'notify_stress': '🧠 Mataas na stress',
     'notify_bp': '❤️ Abnormal na presyon',
     'notify_med': '💊 Hindi pa umiinom ng gamot',
+    'med_critical_label': '⚠️ Mahalagang gamot (maagang aabisuhan ang pamilya)',
+    'medtag_1': 'Gamot sa altapresyon',
+    'medtag_2': 'Gamot sa diabetes',
+    'medtag_3': 'Gamot sa puso',
+    'medtag_4': 'Pampanipis ng dugo',
+    'medtag_5': 'Gamot sa sikmura',
+    'medtag_6': 'Bitamina D',
+    'medtag_7': 'Calcium',
+    'med_chip_hint': '👇 Pumili ng karaniwang gamot, oras lang ang babaguhin',
+    'med_empty_hint': 'Wala pang gamot. Pindutin ang "Magdagdag" sa ibaba',
+    'med_critical_tag': 'Mahalagang gamot',
+    'med_time_invalid': '⚠️ Ilagay ang oras ng gamot, hal. 08:00',
     'phone_label': 'Numero ng Telepono (opsyonal)',
     'conditions_label': 'Espesyal na Kondisyon (pumili ng marami)',
     'mob_independent': 'Nakapag-iisa',
@@ -6916,6 +7019,18 @@ const LANGS = {
     'notify_stress': '🧠 Stres tinggi',
     'notify_bp': '❤️ Tekanan darah abnormal',
     'notify_med': '💊 Belum minum obat',
+    'med_critical_label': '⚠️ Obat penting (keluarga diberi tahu lebih awal)',
+    'medtag_1': 'Obat hipertensi',
+    'medtag_2': 'Obat diabetes',
+    'medtag_3': 'Obat jantung',
+    'medtag_4': 'Antikoagulan',
+    'medtag_5': 'Obat lambung',
+    'medtag_6': 'Vitamin D',
+    'medtag_7': 'Kalsium',
+    'med_chip_hint': '👇 Pilih obat umum, lalu cukup ubah waktunya',
+    'med_empty_hint': 'Belum ada obat. Ketuk "Tambah obat" di bawah untuk mulai',
+    'med_critical_tag': 'Obat penting',
+    'med_time_invalid': '⚠️ Masukkan waktu minum obat seperti 08:00',
     'phone_label': 'Nomor Telepon (opsional)',
     'conditions_label': 'Kondisi Khusus (pilih beberapa)',
     'mob_independent': 'Mandiri',
@@ -7106,7 +7221,7 @@ const LANGS = {
     talk_translate_fail: '⚠️ Terjemahan gagal, periksa koneksi internet, atau gunakan kalimat umum di bawah',
     talk_tts_unsupported_toast: '⚠️ Perangkat ini tidak mendukung suara',
 
-    privacy_required_toast: '⚠️ Harus menyetujui kebijakan privasi untuk menggunakan', remind_later_toast: '⏰ Ingatkan lagi 30 menit lagi',
+    privacy_required_toast: '⚠️ Harus menyetujui kebijakan privasi untuk menggunakan', remind_later_toast: '⏰ Jangan lupa minum obat nanti',
     pdf_exporting_toast: '📄 Mengekspor PDF…', share_line_toast: '💬 Bagikan ke LINE',
     contact_failed_toast: '⚠️ Notifikasi gagal terkirim, silakan hubungi langsung lewat telepon', caregiver_notified_toast: '📞 Petugas perawatan telah diberi tahu', call_1966_toast: '📞 Silakan hubungi hotline layanan LTC 1966',
     select_status_first_toast: '⚠️ Silakan pilih status hari ini terlebih dahulu!', stress_recorded_toast: '✅ Status stres hari ini telah dicatat!',
@@ -7186,7 +7301,7 @@ const LANGS = {
 
     asmnt_start_label: 'Mulai Penilaian', asmnt_complete_label: 'Selesai!', asmnt_step_label: 'Langkah {step} / {total}',
     sug_silence: 'Deteksi tidak aktif: notifikasi otomatis ke keluarga jika tidak ada interaksi APP lebih dari {h} jam',
-    sug_med_freq: 'Frekuensi pengingat obat diperkuat, diulang setiap 15 menit sebelum dikonfirmasi',
+    sug_med_freq: 'Pengingat obat diperkuat, keluarga diberi tahu jika terlambat dikonfirmasi',
     sug_big_text: 'Perbesar teks antarmuka, kurangi langkah pengoperasian',
     sug_sos_pin: 'Tombol SOS ditampilkan tetap di bagian atas beranda, ukuran font diperbesar',
     sug_bp_alert: 'Aktifkan peringatan ambang batas tekanan darah / gula darah abnormal pada laporan kesehatan',
@@ -7306,6 +7421,18 @@ const LANGS = {
     'notify_stress': '🧠 Stress cao',
     'notify_bp': '❤️ Huyết áp bất thường',
     'notify_med': '💊 Chưa uống thuốc',
+    'med_critical_label': '⚠️ Thuốc quan trọng (báo gia đình sớm hơn)',
+    'medtag_1': 'Thuốc huyết áp',
+    'medtag_2': 'Thuốc tiểu đường',
+    'medtag_3': 'Thuốc tim',
+    'medtag_4': 'Thuốc chống đông',
+    'medtag_5': 'Thuốc dạ dày',
+    'medtag_6': 'Vitamin D',
+    'medtag_7': 'Canxi',
+    'med_chip_hint': '👇 Chọn thuốc thường dùng, chỉ cần đổi giờ uống',
+    'med_empty_hint': 'Chưa có thuốc. Nhấn "Thêm thuốc" bên dưới để bắt đầu',
+    'med_critical_tag': 'Thuốc quan trọng',
+    'med_time_invalid': '⚠️ Nhập giờ uống thuốc, ví dụ 08:00',
     'phone_label': 'Số điện thoại (tùy chọn)',
     'conditions_label': 'Tình trạng đặc biệt (chọn nhiều)',
     'mob_independent': 'Độc lập',
@@ -7496,7 +7623,7 @@ const LANGS = {
     talk_translate_fail: '⚠️ Dịch thất bại, vui lòng kiểm tra kết nối internet, hoặc dùng câu thường dùng bên dưới',
     talk_tts_unsupported_toast: '⚠️ Thiết bị này không hỗ trợ đọc giọng nói',
 
-    privacy_required_toast: '⚠️ Phải đồng ý chính sách bảo mật để sử dụng', remind_later_toast: '⏰ Nhắc lại sau 30 phút',
+    privacy_required_toast: '⚠️ Phải đồng ý chính sách bảo mật để sử dụng', remind_later_toast: '⏰ Nhớ uống thuốc sau nhé',
     pdf_exporting_toast: '📄 Đang xuất PDF…', share_line_toast: '💬 Chia sẻ qua LINE',
     contact_failed_toast: '⚠️ Chưa gửi được thông báo, vui lòng gọi điện trực tiếp', caregiver_notified_toast: '📞 Đã thông báo cho nhân viên chăm sóc', call_1966_toast: '📞 Vui lòng gọi đường dây nóng chăm sóc dài hạn 1966',
     select_status_first_toast: '⚠️ Vui lòng chọn trạng thái hôm nay trước!', stress_recorded_toast: '✅ Trạng thái căng thẳng hôm nay đã được ghi lại!',
@@ -7576,7 +7703,7 @@ const LANGS = {
 
     asmnt_start_label: 'Bắt đầu đánh giá', asmnt_complete_label: 'Hoàn thành!', asmnt_step_label: 'Bước {step} / {total}',
     sug_silence: 'Phát hiện im lặng bất thường: tự động thông báo gia đình nếu không tương tác APP quá {h} giờ',
-    sug_med_freq: 'Tăng cường tần suất nhắc uống thuốc, nhắc lại mỗi 15 phút trước khi xác nhận',
+    sug_med_freq: 'Tăng cường nhắc uống thuốc, báo gia đình nếu quá giờ chưa xác nhận',
     sug_big_text: 'Phóng to chữ giao diện, giảm bước thao tác',
     sug_sos_pin: 'Nút SOS luôn hiển thị ở đầu trang chủ, cỡ chữ lớn hơn',
     sug_bp_alert: 'Kích hoạt cảnh báo ngưỡng bất thường huyết áp / đường huyết trong báo cáo sức khỏe',
@@ -7735,7 +7862,7 @@ const LANGS = {
     talk_translate_fail: '⚠️ Nabigo ang pagsasalin, pakisuri ang koneksyon sa internet, o gamitin ang mga karaniwang pangungusap sa ibaba',
     talk_tts_unsupported_toast: '⚠️ Hindi sinusuportahan ng device na ito ang boses',
 
-    privacy_required_toast: '⚠️ Dapat sumang-ayon sa patakaran sa privacy para magamit', remind_later_toast: '⏰ Ipaalala ulit pagkalipas ng 30 minuto',
+    privacy_required_toast: '⚠️ Dapat sumang-ayon sa patakaran sa privacy para magamit', remind_later_toast: '⏰ Huwag kalimutang uminom ng gamot mamaya',
     pdf_exporting_toast: '📄 Ine-export ang PDF…', share_line_toast: '💬 I-share sa LINE',
     contact_failed_toast: '⚠️ Hindi naipadala ang abiso, tumawag nang direkta', caregiver_notified_toast: '📞 Naabisuhan na ang caregiver', call_1966_toast: '📞 Pakitawagan ang 1966 LTC service hotline',
     select_status_first_toast: '⚠️ Piliin muna ang status ngayong araw!', stress_recorded_toast: '✅ Naitala na ang stress status ngayong araw!',
@@ -7815,7 +7942,7 @@ const LANGS = {
 
     asmnt_start_label: 'Simulan ang Pagsusuri', asmnt_complete_label: 'Tapos na!', asmnt_step_label: 'Hakbang {step} / {total}',
     sug_silence: 'Pagtuklas ng kawalan ng aktibidad: awtomatikong abisuhan ang pamilya kung walang interaksyon sa APP nang mahigit {h} oras',
-    sug_med_freq: 'Pinalakas ang dalas ng paalala sa gamot, uulitin tuwing 15 minuto bago kumpirmahin',
+    sug_med_freq: 'Pinalakas ang paalala sa gamot, aabisuhan ang pamilya kung lumipas ang oras',
     sug_big_text: 'Palakihin ang teksto ng interface, bawasan ang mga hakbang sa pagpapatakbo',
     sug_sos_pin: 'Nakapirming ipinapakita ang SOS button sa itaas ng home page, mas malaking font',
     sug_bp_alert: 'I-activate ang alerto sa abnormal na threshold ng BP / asukal sa dugo sa health report',
