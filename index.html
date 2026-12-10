@@ -68,7 +68,7 @@ html,body{height:100%;width:100%;font-family:var(--font);background:#0f1117;disp
      但這幾層自己的圓角沒有一起改，所以看起來還是「這一塊藍色區塊角是圓的、沒有貼滿」。
      這裡用 id 選擇器 + !important 統一蓋掉，inline style 只有在覆蓋規則沒加 !important
      時才會贏，加了 !important 的 stylesheet 規則可以蓋過 plain inline style。 */
-  #assessment,#privacy-screen,#login-screen,#profiles-screen,#family-view-overlay{
+  #assessment,#privacy-screen,#login-screen,#profiles-screen,#family-view-overlay,#family-gate{
     border-radius:0!important;
   }
 }
@@ -137,7 +137,7 @@ html,body{height:100%;width:100%;font-family:var(--font);background:#0f1117;disp
 /* Toast */
 .toast{position:absolute;bottom:96px;left:50%;transform:translateX(-50%) translateY(12px);
   background:#1a202c;color:white;padding:11px 22px;border-radius:22px;
-  font-size:13px;font-weight:700;white-space:nowrap;opacity:0;
+  font-size:13px;font-weight:700;white-space:normal;width:max-content;max-width:calc(100% - 32px);text-align:center;line-height:1.5;opacity:0;
   transition:opacity 0.28s,transform 0.28s;pointer-events:none;z-index:9999;
   box-shadow:0 4px 20px rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.1);}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
@@ -1118,12 +1118,6 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
               <div class="ai-info"><div class="ai-name" data-i18n="settings">設定</div><div class="ai-role" data-i18n="settings_desc">深色模式、字體大小</div></div>
               <span style="color:var(--g300);font-size:16px;">›</span>
             </div>
-            <div class="acct-item" onclick="closeAcctMenu();toggleRoleView()">
-              <div class="ai-av">👨‍👩‍👧</div>
-              <div class="ai-info"><div class="ai-name" data-i18n="family_view">家屬視角</div><div class="ai-role" data-i18n="family_view_desc">切換至家屬照護總覽</div></div>
-              <span style="color:var(--g300);font-size:16px;">›</span>
-            </div>
-            <div class="acct-divider"></div>
             <div class="acct-item" onclick="closeAcctMenu();showProfilesScreen()">
               <div class="ai-av">👥</div>
               <div class="ai-info"><div class="ai-name" data-i18n="menu_switch">切換照護對象</div><div class="ai-role" id="acct-profiles-count" data-i18n="manage_profiles_desc">管理所有照護對象</div></div>
@@ -1189,6 +1183,7 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
           <span class="ring-text">SOS</span>
           <span class="ring-sub" data-i18n="sos_press">按下求助</span>
         </button>
+        <a href="tel:119" class="call119-btn" onclick="call119('pre')" data-i18n="call_119_btn" style="display:block;margin:14px auto 4px;max-width:260px;text-align:center;padding:12px 16px;border-radius:14px;background:white;color:var(--red-d);border:2px solid var(--red-d);font-size:15px;font-weight:900;text-decoration:none;">📞 撥打 119 求救</a>
         <div class="contact-list" id="sos-contacts-list">
           <div style="font-size:12px;font-weight:800;color:#742A2A;margin-bottom:4px;" data-i18n="sos_contacts_hint">📋 點擊聯絡人直接聯繫</div>
           <!-- 動態渲染 by renderSOSContacts() -->
@@ -1203,6 +1198,7 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
         <span class="done-ico">✅</span>
         <div class="done-t" style="color:white;" data-i18n="sos_done">已通知家人！</div>
         <div class="st-s" id="sos-done-msg" style="color:rgba(255,255,255,0.85);" data-i18n="sos_sent">👨‍👩‍👧 LINE 已送出<br>📍 位置已分享</div>
+        <a href="tel:119" onclick="call119('after')" data-i18n="call_119_btn" style="display:block;margin:10px auto 4px;max-width:260px;text-align:center;padding:12px 16px;border-radius:14px;background:white;color:var(--red-d);font-size:15px;font-weight:900;text-decoration:none;">📞 撥打 119 求救</a>
         <div class="row-btns">
           <button class="btn-o" style="border-color:rgba(255,255,255,0.6);color:white;background:rgba(255,255,255,0.15);" onclick="openSOSMap()" data-i18n="view_location">📍 查看位置</button>
           <button class="btn-s" style="background:white;color:var(--red-d);" onclick="resetSOS();goBack()" data-i18n="back_home">返回首頁</button>
@@ -1606,7 +1602,7 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
         <div id="family-silence-alert" style="display:none;background:var(--red-l);border-radius:14px;padding:14px 16px;border-left:4px solid var(--red);margin-bottom:10px;">
           <div style="font-size:14px;font-weight:800;color:var(--red-d);" data-i18n="silence_alert_title">⚠️ 異常沉默警示</div>
           <div style="font-size:12px;color:var(--g500);margin-top:4px;" id="family-silence-msg" data-i18n="silence_msg">超過 4 小時無任何操作</div>
-          <button onclick="showToast(t('caregiver_notified_toast'))" style="margin-top:10px;width:100%;padding:10px;border-radius:10px;background:var(--red);color:white;border:none;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);" data-i18n="contact_now_btn">🆘 立即聯繫查看</button>
+          <button onclick="contactNowSilence()" style="margin-top:10px;width:100%;padding:10px;border-radius:10px;background:var(--red);color:white;border:none;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);" data-i18n="contact_now_btn">🆘 立即聯繫查看</button>
         </div>
       </div>
 
@@ -1675,6 +1671,32 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
             <div style="font-size:12px;color:var(--g500);margin-top:2px;" data-i18n="ltc_sub">申請連結 + 附近機構搜尋</div>
           </div>
           <span style="font-size:18px;color:var(--g300);">›</span>
+        </div>
+
+        <!-- 家庭密語（連線後端用） -->
+        <div class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);">
+          <div style="font-size:15px;font-weight:800;color:var(--g700);" data-i18n="token_title">🔑 家庭密語</div>
+          <div style="font-size:12px;color:var(--g500);margin-top:2px;line-height:1.6;" data-i18n="token_sub">輸入家人提供的密語，App 才能連到後端同步資料與發送通知。只會存在這支手機上。</div>
+          <input class="ff-input" id="app-token-input" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                 placeholder="貼上或輸入密語" data-i18n-ph="token_placeholder" style="margin-top:10px;">
+          <div style="display:flex;gap:8px;margin-top:10px;">
+            <button onclick="saveAppToken()" data-i18n="token_save"
+                    style="flex:2;padding:10px;border-radius:11px;background:var(--blue-m);color:white;border:none;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">儲存並測試</button>
+            <button onclick="clearAppToken()" data-i18n="token_clear"
+                    style="flex:1;padding:10px;border-radius:11px;background:white;color:var(--g700);border:2px solid var(--g200);font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">清除</button>
+          </div>
+          <div id="app-token-status" style="font-size:12px;font-weight:700;color:var(--g500);margin-top:10px;"></div>
+        </div>
+
+        <!-- 家屬專用連結 -->
+        <div class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);">
+          <div style="font-size:15px;font-weight:800;color:var(--g700);">👨‍👩‍👧 家屬專用連結</div>
+          <div style="font-size:12px;color:var(--g500);margin-top:2px;line-height:1.6;">家人用自己的手機開啟此連結，輸入家庭密語後即可直接看到照護總覽與警示，不會看到長輩的操作介面。連結本身不含密語。</div>
+          <div style="display:flex;gap:8px;margin-top:10px;">
+            <button onclick="copyFamilyLink()" style="flex:2;padding:10px;border-radius:11px;background:var(--blue-m);color:white;border:none;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">複製連結</button>
+            <button onclick="showFamilyQR()" style="flex:1;padding:10px;border-radius:11px;background:white;color:var(--g700);border:2px solid var(--g200);font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">QR Code</button>
+          </div>
+          <div id="family-qr-area" style="display:none;text-align:center;margin-top:12px;"><img id="family-qr-img" alt="家屬連結 QR Code" style="width:160px;height:160px;border-radius:10px;"></div>
         </div>
 
         <!-- 版本 -->
@@ -2159,6 +2181,16 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
 
   <div class="toast" id="toast"></div>
 
+  <!-- ── 家屬登入（?role=family 專用） ── -->
+  <div id="family-gate" style="position:absolute;inset:0;z-index:900;display:none;flex-direction:column;justify-content:center;background:linear-gradient(160deg,#1a365d,#2b6cb0 60%,#4299e1);padding:32px 28px;overflow:hidden;">
+    <div style="font-size:42px;text-align:center;">👨‍👩‍👧</div>
+    <div style="font-size:22px;font-weight:900;color:white;text-align:center;margin-top:8px;">銀安 家屬端</div>
+    <div style="font-size:13px;color:rgba(255,255,255,0.8);text-align:center;margin:6px 0 22px;line-height:1.7;">輸入家人提供的家庭密語，<br>即可查看照護總覽與異常警示。</div>
+    <input class="ff-input" id="fg-token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="家庭密語" style="width:100%;box-sizing:border-box;">
+    <button onclick="familyGateSubmit()" style="margin-top:12px;width:100%;padding:14px;border-radius:14px;background:white;color:#2b6cb0;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);">進入</button>
+    <div id="fg-msg" style="font-size:13px;font-weight:700;color:#FED7D7;text-align:center;margin-top:14px;min-height:20px;line-height:1.6;"></div>
+  </div>
+
   <!-- ── 家屬視角 Overlay ── -->
   <div id="family-view-overlay" style="position:absolute;inset:0;z-index:800;display:none;flex-direction:column;background:#f0f4ff;border-radius:44px;overflow:hidden;">
     <div style="background:linear-gradient(135deg,#1a365d,#2b6cb0 60%,#4299e1);padding:52px 22px 20px;">
@@ -2167,7 +2199,8 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
           <div style="font-size:12px;color:rgba(255,255,255,0.7);font-weight:700;letter-spacing:1px;" data-i18n="family_view">家屬視角</div>
           <div style="font-size:20px;font-weight:900;color:white;margin-top:2px;" id="fv-title" data-i18n="care_overview">照護總覽</div>
         </div>
-        <button onclick="toggleRoleView()" style="background:rgba(255,255,255,0.2);border:none;color:white;border-radius:20px;padding:7px 14px;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);" data-i18n="caregiver_view">
+        <button id="fv-logout-btn" onclick="familyLogout()" style="display:none;background:rgba(255,255,255,0.2);border:none;color:white;border-radius:20px;padding:7px 14px;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);">🚪 登出</button>
+        <button id="fv-switch-btn" onclick="toggleRoleView()" style="background:rgba(255,255,255,0.2);border:none;color:white;border-radius:20px;padding:7px 14px;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);" data-i18n="caregiver_view">
           🏠 照顧者視角
         </button>
       </div>
@@ -2187,7 +2220,7 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
       <div id="fv-alert" style="display:none;background:var(--red-l);border-radius:14px;padding:14px 16px;border-left:4px solid var(--red);margin-bottom:14px;">
         <div style="font-size:14px;font-weight:800;color:var(--red-d);" data-i18n="silence_alert_title">⚠️ 異常沉默警示</div>
         <div style="font-size:12px;color:var(--g500);margin-top:4px;" id="fv-alert-msg"></div>
-        <button onclick="showToast(t('caregiver_notified_toast'))" style="margin-top:10px;width:100%;padding:10px;border-radius:10px;background:var(--red);color:white;border:none;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);" data-i18n="contact_now_short_btn">🆘 立即聯繫</button>
+        <button onclick="contactNowSilence()" style="margin-top:10px;width:100%;padding:10px;border-radius:10px;background:var(--red);color:white;border:none;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);" data-i18n="contact_now_short_btn">🆘 立即聯繫</button>
       </div>
 
       <!-- 本週摘要 -->
@@ -2197,7 +2230,7 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
       <!-- 喘息計畫 -->
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <div style="font-size:13px;font-weight:800;color:var(--g500);" data-i18n="week_respite">📅 本週喘息計畫</div>
-        <button onclick="openRespiteFromFamily()" style="font-size:11px;font-weight:700;color:var(--blue-m);background:var(--blue-l);border:none;padding:3px 10px;border-radius:8px;cursor:pointer;font-family:var(--font);">＋ <span data-i18n="edit_link">編輯 ›</span></button>
+        <button id="fv-respite-edit" onclick="openRespiteFromFamily()" style="font-size:11px;font-weight:700;color:var(--blue-m);background:var(--blue-l);border:none;padding:3px 10px;border-radius:8px;cursor:pointer;font-family:var(--font);">＋ <span data-i18n="edit_link">編輯 ›</span></button>
       </div>
       <div id="fv-respite" style="display:flex;flex-direction:column;gap:8px;margin-bottom:20px;"></div>
 
@@ -2245,6 +2278,7 @@ document.addEventListener('DOMContentLoaded', () => {
   applyLang(); // 套用語言設定
   // 啟動時顯示照護對象列表
   loadCareProfiles();
+  if (FAMILY_MODE) { startFamilyMode(); return; }
   if (careProfiles.length > 0) {
     renderProfilesList();
     document.getElementById('profiles-screen').style.display = 'flex';
@@ -2335,6 +2369,16 @@ function onPageEnter(id) {
 
 // ── SOS main ─────────────────────────────────────
 let sosLock = false;
+// 本次求助的通知狀態：sent=已通知家屬；called119=已因 119 按鈕通知過（避免連按重複通知）
+let sosState = { sent: false, called119: false };
+const LAST_GPS_KEY = 'yinan_last_gps';
+function saveLastGps(lat, lng) { try { localStorage.setItem(LAST_GPS_KEY, JSON.stringify({ lat, lng, at: Date.now() })); } catch(e) {} }
+function loadLastGps() {
+  try {
+    const g = JSON.parse(localStorage.getItem(LAST_GPS_KEY) || 'null');
+    return g && Date.now() - g.at < 30 * 60 * 1000 ? g : null;   // 30 分鐘內的定位才沿用
+  } catch(e) { return null; }
+}
 
 function triggerSOS() {
   if (sosLock) return;
@@ -2349,6 +2393,8 @@ function triggerSOS() {
   const sendSOS = (lat, lng, isReal) => {
     if (sent) return;
     sent = true;
+    sosState.sent = true;
+    if (isReal) saveLastGps(lat, lng);
     const payload = {
       user: window.userProfile?.name || '未知',
       location: isReal ? `${lat}, ${lng}` : '位置未開放',
@@ -2381,14 +2427,42 @@ function triggerSOS() {
     navigator.geolocation.getCurrentPosition(
       pos => sendSOS(pos.coords.latitude.toFixed(6), pos.coords.longitude.toFixed(6), true),
       ()  => sendSOS(null, null, false),
-      { timeout: 8000, enableHighAccuracy: true, maximumAge: 0 }
+      { timeout: 3000, enableHighAccuracy: false, maximumAge: 120000 }
     );
   } else {
     sendSOS(null, null, false);
   }
 }
+// 按下「撥打 119」：撥號照常進行（連結本身負責），同時立刻通知家屬，不等 GPS 以搶時效。
+//  pre   = 尚未按 SOS：以一般 SOS 通知家屬並註明已按 119
+//  after = 已按過 SOS：補發「情況升級」通知
+function call119(kind) {
+  if (sosState.called119) return;            // 同一次求助只通知一次
+  sosState.called119 = true;
+  const g = loadLastGps();
+  const payload = {
+    user: window.userProfile?.name || '未知',
+    location: g ? `${g.lat}, ${g.lng}` : '位置未開放',
+    lat: g ? g.lat : null, lng: g ? g.lng : null, gps_real: !!g,
+    contacts: emergencyContacts,
+    via119: (kind === 'after' && sosState.sent) ? 'escalate' : 'direct',
+  };
+  if (payload.via119 === 'direct') {
+    // 尚未按 SOS：視為已發出求助，回到 App 時顯示「已通知家人」，並避免再按 SOS 重複通知
+    sosLock = true; sosState.sent = true;
+    try {
+      document.getElementById('sos-idle').style.display = 'none';
+      document.getElementById('sos-done').classList.add('on');
+      const m = document.getElementById('sos-done-msg');
+      if (m) m.innerHTML = g ? t('sos_location_shared').replace('{lat}', g.lat).replace('{lng}', g.lng) : t('sos_location_unavailable');
+    } catch(e) {}
+  }
+  dbPush('sos_logs', payload);
+  postToServer('/sos', payload);
+}
 function resetSOS() {
   sosLock = false; // 解鎖，下次可以再按
+  sosState = { sent: false, called119: false };
   document.getElementById('sos-idle').style.display = '';
   document.getElementById('sos-sending').classList.remove('on');
   document.getElementById('sos-done').classList.remove('on');
@@ -2584,7 +2658,7 @@ function renderWeekStrip() {
         <div class="wd-e ${icoClass}" style="${icoStyle}">${ico}</div>
         ${badge}
       </div>
-      <div class="wd-t" style="${hasPlan?'':'color:var(--g400)'}">${hasPlan ? trSeed(dayPlans[0].name) : t('free_day_label')}</div>`;
+      <div class="wd-t" style="${hasPlan?'':'color:var(--g400)'}">${hasPlan ? esc(trSeed(dayPlans[0].name)) : t('free_day_label')}</div>`;
     strip.appendChild(cell);
   });
 }
@@ -2627,8 +2701,8 @@ function renderPlanList() {
       el.innerHTML = `
         <div class="pi-ico">${p.icon}</div>
         <div style="flex:1">
-          <div class="pi-n">${trSeed(p.name)}</div>
-          <div class="pi-d">${t('week_day_prefix')}${DAY_LABELS[p.day]}　${trSeed(p.time)}</div>
+          <div class="pi-n">${esc(trSeed(p.name))}</div>
+          <div class="pi-d">${t('week_day_prefix')}${DAY_LABELS[p.day]}　${esc(trSeed(p.time))}</div>
         </div>
         <button class="pi-del" onclick="deletePlan(${p.id},event)" title="${t('delete_word')}">✕</button>`;
       list.appendChild(el);
@@ -3090,20 +3164,102 @@ function dismissWarnBox() {
 const DB_KEY     = 'yinan_db';
 const SERVER_URL = 'https://yinan-app-production.up.railway.app'; // Node.js 本機伺服器
 let   serverOnline = false;
+let   serverAuthFail = false;   // 伺服器回 401/503：密語沒設或不正確
+
+// 家庭密語（APP_TOKEN）：只存在這支手機的 localStorage，不寫在程式碼裡
+const TOKEN_KEY = 'yinan_app_token';
+function getAppToken() {
+  try { return (localStorage.getItem(TOKEN_KEY) || '').trim(); } catch(e) { return ''; }
+}
+// 所有對後端的請求都走這裡，自動帶上 X-App-Token
+function apiFetch(path, opts) {
+  const o = Object.assign({}, opts || {});
+  const headers = Object.assign({}, o.headers || {});
+  const tok = getAppToken();
+  if (tok) headers['X-App-Token'] = tok;
+  o.headers = headers;
+  return fetch(SERVER_URL + path, o);
+}
+
+// 把使用者輸入放進 innerHTML 前先跳脫，避免被注入程式碼
+function esc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, ch => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+  ));
+}
+// 放在 onclick="fn(${escJs(x)})" 這種「HTML 屬性裡的 JS 字串」專用
+function escJs(v) { return esc(JSON.stringify(String(v == null ? '' : v))); }
+
+// 沉默時間（小時）：扣除 22:00–07:00 睡眠時段，與後端自動通知的算法一致
+function awakeSilentHours(lastAct) {
+  const from = +lastAct, end = Math.min(Date.now(), from + 72 * 3600 * 1000);
+  let mins = 0;
+  for (let t = from; t < end; t += 60000) {
+    const h = new Date(t).getHours();
+    if (h >= 7 && h < 22) mins++;
+  }
+  return mins / 60;
+}
+
+// 「立即聯繫」：真的透過後端以 LINE 通知緊急聯絡人
+async function contactNowSilence() {
+  const db = dbLoad();
+  const all = [...(db.sos_logs||[]),...(db.med_logs||[]),...(db.stress_logs||[]),...(db.bp_logs||[])].map(l => new Date(l._ts));
+  const last = all.length ? new Date(Math.max(...all)) : null;
+  if (!getAppToken()) { showToast(t('token_need_toast')); return; }
+  try {
+    const r = await apiFetch('/silence-contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user: window.userProfile?.name || '', hours: last ? Math.floor(awakeSilentHours(last)) : 0,
+        last: last ? last.toISOString() : '', contacts: emergencyContacts }),
+      signal: AbortSignal.timeout(10000)
+    });
+    const j = await r.json().catch(() => ({}));
+    showToast(r.ok && j.ok ? t('caregiver_notified_toast') : t('contact_failed_toast'));
+  } catch (e) { showToast(t('contact_failed_toast')); }
+}
 
 // 偵測伺服器是否在線
 async function checkServer() {
   try {
-    const r = await fetch(SERVER_URL + '/data', { signal: AbortSignal.timeout(1500) });
+    // 多了 X-App-Token，瀏覽器會先送一次預檢請求，所以逾時由 1.5 秒放寬到 4 秒
+    const r = await apiFetch('/data', { signal: AbortSignal.timeout(4000) });
+    if (r.status === 401 || r.status === 403 || r.status === 503) {
+      serverOnline = false;
+      serverAuthFail = true;
+      updateServerBadge(false);
+      return;
+    }
     if (r.ok) {
+      serverAuthFail = false;
       serverOnline = true;
       updateServerBadge(true);
       // 從 server 同步最新資料
       const json = await r.json();
-      if (json.data) {
-        localStorage.setItem(DB_KEY, JSON.stringify(json.data));
+      // 伺服器上該家庭還沒有任何資料（例如剛建立的新家庭、或後端剛重置）時，不要用空資料蓋掉本機資料
+      const sd = json.data;
+      const serverEmpty = !sd || (!sd.profile && ['sos_logs','med_logs','stress_logs','bp_logs','plans'].every(k => !(sd[k] || []).length));
+      const localHas = Object.keys(dbLoad()).length > 0;
+      // 本機的個人檔案：優先用 yinan_db，其次用目前選取的照護對象，最後（清單只有一位時）用那一位；有多位又沒選定時不補傳，避免傳到別的家庭
+      let localProfile = dbLoad().profile || window.userProfile || null;
+      if (!localProfile) {
+        try { const ps = JSON.parse(localStorage.getItem('yinan_profiles') || '[]'); localProfile = ps.length === 1 ? ps[0] : null; } catch(e) {}
+      }
+      if (sd && !(serverEmpty && localHas)) {
+        localStorage.setItem(DB_KEY, JSON.stringify(sd));
         console.log('✅ 已從伺服器同步資料');
       }
+      // 伺服器上沒有個人檔案（例如建立檔案時還沒設定密語），但本機有 → 補傳上去，家屬端才看得到。
+      // 用 synced 事件，不會像 completed 那樣清掉伺服器上的紀錄。
+      if (!FAMILY_MODE && localProfile && !(sd && sd.profile)) {
+        if (sd) { const cur = dbLoad(); cur.profile = localProfile; localStorage.setItem(DB_KEY, JSON.stringify(cur)); }
+        postToServer('/profile', { ...localProfile, event: 'synced' });
+        console.log('⬆️ 已把本機個人檔案補傳到伺服器');
+      }
+    } else {
+      serverOnline = false;
+      updateServerBadge(false);
     }
   } catch(e) {
     serverOnline = false;
@@ -3113,25 +3269,114 @@ async function checkServer() {
 
 function updateServerBadge(online) {
   const badge = document.getElementById('server-badge');
-  if (!badge) return;
-  badge.textContent = online ? '🟢 伺服器連線中' : '🔴 離線模式';
-  badge.style.background = online ? 'rgba(56,161,105,0.2)' : 'rgba(229,62,62,0.15)';
-  badge.style.color = online ? '#276749' : '#742A2A';
+  if (badge) {
+    if (online) {
+      badge.textContent = '🟢 伺服器連線中';
+      badge.style.background = 'rgba(56,161,105,0.2)';
+      badge.style.color = '#276749';
+    } else if (serverAuthFail || !getAppToken()) {
+      badge.textContent = '🔑 請設定家庭密語';
+      badge.style.background = 'rgba(214,158,46,0.2)';
+      badge.style.color = '#975A16';
+    } else {
+      badge.textContent = '🔴 離線模式';
+      badge.style.background = 'rgba(229,62,62,0.15)';
+      badge.style.color = '#742A2A';
+    }
+  }
+  if (typeof refreshTokenStatus === 'function') refreshTokenStatus();
 }
 
 // 傳送資料到 server（失敗不影響 APP）
-async function postToServer(endpoint, data) {
-  if (!serverOnline) return;
+let tokenWarned = false;
+// 會觸發家屬通知的請求：送不出去時放進「待補發」佇列，網路恢復後自動重送
+const NOTIFY_ENDPOINTS = ['/sos', '/bp', '/stress'];
+const PENDING_KEY = 'yinan_pending_notify';
+const PENDING_MAX_AGE = 24 * 3600 * 1000;   // 超過 24 小時不再補發（避免過時的緊急通知），紀錄仍保留在本機
+const RETRY_SOS_MS = 3000, RETRY_OTHER_MS = 15000;
+function loadPending() { try { return JSON.parse(localStorage.getItem(PENDING_KEY) || '[]'); } catch(e) { return []; } }
+function savePending(list) { try { localStorage.setItem(PENDING_KEY, JSON.stringify(list.slice(-30))); } catch(e) {} }
+function enqueuePending(endpoint, data) {
+  const list = loadPending();
+  if (list.some(x => x.data && x.data.cid === data.cid)) return;
+  list.push({ endpoint, data, nextTry: Date.now() + (endpoint === '/sos' ? RETRY_SOS_MS : RETRY_OTHER_MS) });
+  savePending(list);
+}
+let flushing = false;
+async function flushPending(force) {
+  if (flushing || FAMILY_MODE || !getAppToken()) return;
+  let list = loadPending();
+  if (!list.length) return;
+  flushing = true;
   try {
-    await fetch(SERVER_URL + endpoint, {
+    const nowMs = Date.now(); let resent = 0;
+    list = list.filter(x => nowMs - Date.parse(x.data.at) < PENDING_MAX_AGE);
+    for (const item of list.slice()) {
+      if (!force && item.nextTry > Date.now()) continue;
+      try {
+        const r = await apiFetch(item.endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...item.data, retried: true }),
+          signal: AbortSignal.timeout(8000)
+        });
+        if (r.ok) { list.splice(list.indexOf(item), 1); resent++; }
+        else item.nextTry = Date.now() + (item.endpoint === '/sos' ? RETRY_SOS_MS : RETRY_OTHER_MS);
+      } catch(e) {
+        item.nextTry = Date.now() + (item.endpoint === '/sos' ? RETRY_SOS_MS : RETRY_OTHER_MS);
+      }
+    }
+    savePending(list);
+    if (resent) { try { showToast(t('offline_resent_toast')); } catch(e) {} }
+  } finally { flushing = false; }
+}
+setInterval(() => flushPending(false), 3000);
+window.addEventListener('online', () => flushPending(true));
+
+async function postToServer(endpoint, data) {
+  if (!getAppToken()) {
+    // 沒設密語就送不出去；SOS 每次都提醒，其他只提醒一次
+    if (!tokenWarned || endpoint === '/sos') {
+      tokenWarned = true;
+      try { showToast(t('token_need_toast')); } catch(e) {}
+    }
+    return;
+  }
+  // 會通知家屬的請求：附上去重用的 cid 與原發生時間，失敗時進入補發佇列
+  const notify = NOTIFY_ENDPOINTS.includes(endpoint);
+  if (notify) data = { ...data, cid: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), at: new Date().toISOString() };
+  // SOS 不看「連線偵測」結果，一律嘗試送出（偵測可能只是剛好逾時）
+  if (!serverOnline && endpoint !== '/sos') { if (notify) { enqueuePending(endpoint, data); warnOfflineSaved(endpoint); } return; }
+  try {
+    const r = await apiFetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
-      signal: AbortSignal.timeout(3000)
+      signal: AbortSignal.timeout(8000)
     });
+    if (r.status === 401 || r.status === 403 || r.status === 503) {
+      serverOnline = false;
+      serverAuthFail = true;
+      updateServerBadge(false);
+      try { showToast(t('token_wrong_toast')); } catch(e) {}
+    } else if (notify && !r.ok) {
+      enqueuePending(endpoint, data); warnOfflineSaved(endpoint);
+    }
   } catch(e) {
     console.warn('Server post failed, data saved locally:', endpoint);
+    if (notify) { enqueuePending(endpoint, data); warnOfflineSaved(endpoint); }
   }
+}
+
+// 離線或送不出去時，明確告訴使用者「資料已存在本機，會在恢復網路後自動補發」。
+// 只針對會觸發通知的類型（SOS、血壓、壓力），且 20 秒內最多提示一次，避免連續操作時一直跳。
+let offlineWarnAt = 0;
+function warnOfflineSaved(endpoint) {
+  if (!NOTIFY_ENDPOINTS.includes(endpoint)) return;
+  const now = Date.now();
+  if (now - offlineWarnAt < 20000) return;
+  offlineWarnAt = now;
+  try { showToast(t('offline_saved_toast')); } catch(e) {}
 }
 
 // ── localStorage 輔助 ─────────────────────────────
@@ -3345,12 +3590,12 @@ function renderDB() {
     const rowsHtml = rows.slice(-5).reverse().map(row => {
       const ts = row._ts ? `<span style="font-size:10px;color:var(--g400);float:right;">${new Date(row._ts).toLocaleString('zh-TW',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}</span>` : '';
       let detail = '';
-      if (table==='profile') detail=`<b>${row.name}</b> · ${row.age||''} · ${riskLabel[row.risk]||row.risk} · ${row.score}分`;
+      if (table==='profile') detail=`<b>${esc(row.name)}</b> · ${esc(row.age||'')} · ${esc(riskLabel[row.risk]||row.risk)} · ${esc(row.score)}分`;
       else if (table==='sos_logs') detail=`${row.user} 求助 · 📍${row.location}`;
-      else if (table==='med_logs') detail=`💊 ${row.name} ${row.dose} · ${row.timing}`;
+      else if (table==='med_logs') detail=`💊 ${esc(row.name)} ${esc(row.dose)} · ${esc(row.timing)}`;
       else if (table==='stress_logs') detail=`${row.emoji} ${row.level==='green'?'良好':row.level==='yellow'?'普通':'偏高'}`;
-      else if (table==='plans') detail=`${row.icon} ${row.name} · 週${DAY_LABELS[row.day]} ${row.time}`;
-      else if (table==='assessment_logs') detail=`${row.event==='completed'?'初次':' 更新'} · ${row.name} · ${riskLabel[row.risk]||''}`;
+      else if (table==='plans') detail=`${esc(row.icon)} ${esc(row.name)} · 週${esc(DAY_LABELS[row.day])} ${esc(row.time)}`;
+      else if (table==='assessment_logs') detail=`${row.event==='completed'?'初次':' 更新'} · ${esc(row.name)} · ${esc(riskLabel[row.risk]||'')}`;
       return `<div style="padding:10px 12px;border-radius:10px;background:var(--g50);margin-bottom:6px;font-size:12px;color:var(--g700);">${ts}${detail}</div>`;
     }).join('');
     return `<div style="margin-bottom:20px;"><div style="font-size:13px;font-weight:800;color:var(--g700);margin-bottom:8px;display:flex;justify-content:space-between;"><span>${tableLabels[table]||table}</span><span style="font-size:11px;font-weight:600;color:var(--g400);">${rows.length} 筆</span></div>${rowsHtml}</div>`;
@@ -3468,10 +3713,10 @@ function renderMedPage() {
     const onclick = med.taken ? '' : isPast ? `onclick="openMedById(${med.id})"` : '';
     const nowBadge = isNow ? `<span style="background:var(--red);color:white;font-size:9px;font-weight:800;padding:1px 6px;border-radius:8px;margin-left:6px;">${t('time_now')}</span>` : '';
     return `<div class="time-grp">
-      <div class="time-lbl">⏰ ${med.time}${nowBadge}</div>
+      <div class="time-lbl">⏰ ${esc(med.time)}${nowBadge}</div>
       <div class="med-row" ${onclick} style="${med.taken?'opacity:0.6':''}${isNow?';border-left:3px solid var(--red);':''}">
         <div class="med-ico ${icoCls}">💊</div>
-        <div style="flex:1;min-width:0;"><div class="med-n">${trSeed(med.name)}</div><div class="med-d">${trSeed(med.dose)}</div></div>
+        <div style="flex:1;min-width:0;"><div class="med-n">${esc(trSeed(med.name))}</div><div class="med-d">${esc(trSeed(med.dose))}</div></div>
         <div style="display:flex;gap:6px;align-items:center;">
           <button class="med-tag ${tagCls}" ${onclick} style="pointer-events:${med.taken?'none':'auto'}">${tagTxt}</button>
           <button onclick="deleteMed(${med.id},event)" style="width:24px;height:24px;border-radius:50%;background:var(--red-l);border:none;color:var(--red);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;">✕</button>
@@ -3541,7 +3786,7 @@ function toggleMedHistory() {
   box.innerHTML = logs.map(l => {
     const ts = new Date(l._ts).toLocaleString(localeCode(),{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
     return `<div style="padding:10px 12px;border-radius:10px;background:var(--g50);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
-      <span style="font-size:13px;color:var(--g700);font-weight:600;">💊 ${trSeed(l.name)} ${trSeed(l.dose)}</span>
+      <span style="font-size:13px;color:var(--g700);font-weight:600;">💊 ${esc(trSeed(l.name))} ${esc(trSeed(l.dose))}</span>
       <span style="font-size:10px;color:var(--g400);">${ts}</span>
     </div>`;
   }).join('');
@@ -3763,7 +4008,7 @@ function renderStressCalendar() {
     const isToday = today.getFullYear()===stressCalYear && today.getMonth()===stressCalMonth && today.getDate()===d;
     const bgMap = { green:'var(--green-l)', yellow:'#FFFFF0', red:'var(--red-l)' };
     const bg = log ? bgMap[log.level] : 'var(--g100)';
-    const onclick = log && log.note ? `onclick="showToast('${log.emoji} ${log.note.slice(0,20)}')"` : '';
+    const onclick = log && log.note ? `onclick="showToast(${escJs(log.emoji + ' ' + log.note.slice(0,20))})"` : '';
     const cursor = log && log.note ? 'cursor:pointer;' : '';
     grid.innerHTML += `<div ${onclick} style="aspect-ratio:1;border-radius:8px;background:${bg};display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:${log?'14':'10'}px;font-weight:${isToday?'900':'600'};color:${log?'inherit':'var(--g400)'};border:${isToday?'2px solid var(--purple)':'none'};${cursor}">
       ${log ? log.emoji : d}
@@ -4072,7 +4317,7 @@ function calcTodayStatus() {
   if (allTs.length > 0) {
     const lastAct   = new Date(Math.max(...allTs));
     const threshold = p?.risk === 'high' ? 2 : p?.risk === 'mid' ? 3 : 4;
-    const silentH   = (Date.now() - lastAct) / 3600000;
+    const silentH   = awakeSilentHours(lastAct);
     if (silentH >= threshold) score += 2;
   }
 
@@ -4150,12 +4395,12 @@ function renderContactsList() {
         </div>
         <div style="flex:1;min-width:0;">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
-            <div style="font-size:15px;font-weight:900;color:var(--g700);">${c.name}</div>
-            <span style="background:#FAF5FF;color:#6B46C1;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;">${(relationKey[c.relation] ? t(relationKey[c.relation]) : c.relation) || ''}</span>
+            <div style="font-size:15px;font-weight:900;color:var(--g700);">${esc(c.name)}</div>
+            <span style="background:#FAF5FF;color:#6B46C1;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;">${esc((relationKey[c.relation] ? t(relationKey[c.relation]) : c.relation) || '')}</span>
           </div>
-          <div style="font-size:11px;color:var(--g400);margin-bottom:4px;font-family:monospace;">${c.userId ? 'User ID: ' + c.userId.slice(0,16)+'…' : c.lineId ? 'LINE ID: @'+c.lineId : t('no_contact_method')}</div>
+          <div style="font-size:11px;color:var(--g400);margin-bottom:4px;font-family:monospace;">${c.userId ? 'User ID: ' + esc(c.userId.slice(0,16)) + '…' : c.lineId ? 'LINE ID: @' + esc(c.lineId) : t('no_contact_method')}</div>
           <div style="display:flex;flex-wrap:wrap;gap:4px;">
-            ${(c.notifyTypes||['sos']).map(t=>`<span style="background:var(--g100);color:var(--g600);padding:1px 7px;border-radius:8px;font-size:10px;font-weight:700;">${notifyLabels[t]||t}</span>`).join('')}
+            ${(c.notifyTypes||['sos']).map(t=>`<span style="background:var(--g100);color:var(--g600);padding:1px 7px;border-radius:8px;font-size:10px;font-weight:700;">${esc(notifyLabels[t]||t)}</span>`).join('')}
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:6px;">
@@ -4262,7 +4507,7 @@ async function testLINE() {
   if (emergencyContacts.length === 0) { showToast(t('no_contact_set_toast')); return; }
   showToast(t('sending_test_msg_toast'));
   try {
-    const r = await fetch(SERVER_URL + '/line-test', {
+    const r = await apiFetch('/line-test', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -4271,6 +4516,7 @@ async function testLINE() {
       }),
       signal: AbortSignal.timeout(8000)
     });
+    if (r.status === 401 || r.status === 403 || r.status === 503) { showToast(t('token_need_toast')); return; }
     const data = await r.json();
     if (data.ok) showToast(t('test_msg_sent_toast'));
     else showToast(t('send_fail_userid_toast'));
@@ -4611,7 +4857,7 @@ function renderProfilesList() {
         <div style="width:48px;height:48px;border-radius:50%;background:${isActive?'#EBF8FF':'var(--g100)'};display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;">${av}</div>
         <div style="flex:1;min-width:0;">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">
-            <div style="font-size:17px;font-weight:900;color:var(--g700);">${trName(p.name)}</div>
+            <div style="font-size:17px;font-weight:900;color:var(--g700);">${esc(trName(p.name))}</div>
             <span style="font-size:11px;font-weight:700;color:${riskColor[p.risk]||'#38A169'};">${riskLabel[p.risk]||''}</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:4px;">
@@ -4754,10 +5000,10 @@ function findNearbyLTC() {
       { name:'居家服務（松山）',   dist:'2.1 km', type:t('facility_type_homecare'),     area:'松山區' },
     ];
     list.innerHTML = `<div style="font-size:13px;font-weight:800;color:var(--g500);margin-bottom:10px;">${t('nearby_facilities_header')}</div>` +
-      centers.map(f => `<div class="ltc-card" onclick="openLink('https://maps.google.com/maps?q=${encodeURIComponent(f.name)}&near=${lat},${lng}')">
+      centers.map(f => `<div class="ltc-card" onclick="openLink('https://maps.google.com/maps?q=${encodeURIComponent(f.name).replace(/'/g,'%27')}&near=${lat},${lng}')">
         <div class="ltc-card-icon" style="background:var(--green-l);">🏥</div>
         <div class="ltc-card-body">
-          <div class="ltc-card-title">${f.name}</div>
+          <div class="ltc-card-title">${esc(f.name)}</div>
           <div class="ltc-card-sub">${f.area} · ${f.dist}</div>
           <div class="ltc-card-tag">${f.type}</div>
         </div><span class="ltc-arrow">›</span></div>`).join('') +
@@ -4829,7 +5075,7 @@ function renderFamilyDashboard() {
       <div style="font-size:12px;color:var(--g500);">${riskMap[p?.risk]||t('not_assessed_label')}</div></div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${lastStress?`<span style="background:var(--green-l);color:var(--green);padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;">${t('recent_mood_label')} ${lastStress.emoji}</span>`:''}
-        ${lastMed?`<span style="background:var(--blue-l);color:var(--blue-m);padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;">${t('recent_med_label')} ${trSeed(lastMed.name)}</span>`:''}
+        ${lastMed?`<span style="background:var(--blue-l);color:var(--blue-m);padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;">${t('recent_med_label')} ${esc(trSeed(lastMed.name))}</span>`:''}
         ${lastSOS?`<span style="background:var(--red-l);color:var(--red-d);padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;">⚠️ ${t('has_sos_record')}</span>`:`<span style="background:var(--green-l);color:var(--green);padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;">✅ ${t('no_emergency_events')}</span>`}
       </div>`;
   }
@@ -4845,7 +5091,7 @@ function renderFamilyDashboard() {
     ].sort((a,b)=>new Date(b.ts)-new Date(a.ts)).slice(0,8);
     timeline.innerHTML = events.length ? events.map(e=>{
       const tt=new Date(e.ts).toLocaleString(localeCode(),{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
-      return `<div class="fam-event"><div class="fam-event-t">${tt}</div><div class="fam-event-d"><span style="font-size:16px;margin-right:6px;">${e.icon}</span>${e.text}</div></div>`;
+      return `<div class="fam-event"><div class="fam-event-t">${tt}</div><div class="fam-event-d"><span style="font-size:16px;margin-right:6px;">${esc(e.icon)}</span>${esc(e.text)}</div></div>`;
     }).join('') : `<div style="font-size:13px;color:var(--g400);padding:12px 0 0;">${t('no_activity_record')}</div>`;
   }
 
@@ -4874,7 +5120,7 @@ function renderFamilyDashboard() {
   if(sa && lastAct){
     const risk = window.userProfile?.risk || 'low';
     const threshold = risk === 'high' ? 2 : risk === 'mid' ? 3 : 4;
-    const h=(Date.now()-lastAct)/3600000;
+    const h=awakeSilentHours(lastAct);
     sa.style.display=h>=threshold?'block':'none';
     if(h>=threshold&&sm) sm.textContent=t('silence_alert_msg').replace('{h}', Math.floor(h)).replace('{risk}', risk==='high'?t('high_risk_word'):t('mid_risk_word')).replace('{threshold}', threshold).replace('{time}', lastAct.toLocaleString(localeCode(),{hour:'2-digit',minute:'2-digit'}));
   } else if(sa) sa.style.display='none';
@@ -4898,8 +5144,8 @@ function renderFamilyDashboard() {
         return `<div style="background:white;border-radius:12px;padding:12px 14px;box-shadow:var(--sh);display:flex;align-items:center;gap:10px;${isToday?'border-left:3px solid var(--blue-m);':''}">
           <div style="font-size:20px;">${p.icon||'📅'}</div>
           <div style="flex:1;">
-            <div style="font-size:13px;font-weight:800;color:var(--g700);">${trSeed(p.name)} ${badge}</div>
-            <div style="font-size:11px;color:var(--g500);margin-top:2px;">${t('week_day_prefix')}${DAY_LABELS[p.day]} ${trSeed(p.time)}</div>
+            <div style="font-size:13px;font-weight:800;color:var(--g700);">${esc(trSeed(p.name))} ${badge}</div>
+            <div style="font-size:11px;color:var(--g500);margin-top:2px;">${t('week_day_prefix')}${DAY_LABELS[p.day]} ${esc(trSeed(p.time))}</div>
           </div>
         </div>`;
       }).join('');
@@ -5183,7 +5429,7 @@ async function generateJournal() {
   }
 
   try {
-    const r = await fetch(SERVER_URL + '/ai-journal', {
+    const r = await apiFetch('/ai-journal', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -5203,6 +5449,7 @@ async function generateJournal() {
       // 30 秒常常來不及，容易誤判成失敗；放寬到 75 秒給它足夠時間。
       signal: AbortSignal.timeout(75000)
     });
+    if (r.status === 401 || r.status === 403 || r.status === 503) throw new Error(t('token_need_toast'));
     const data = await r.json();
     if (!data.ok) throw new Error(data.message);
 
@@ -5261,15 +5508,15 @@ function sendJournalLINE() {
   const contacts = emergencyContacts.filter(c => c.userId);
   if (contacts.length === 0) { showToast(t('no_line_userid_toast')); return; }
   showToast('📲 ' + t('sending'));
-  fetch(SERVER_URL + '/send-journal', {
+  apiFetch('/send-journal', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ report, contacts, profileName: window.userProfile?.name }),
     signal: AbortSignal.timeout(10000)
-  }).then(r => r.json()).then(data => {
+  }).then(r => { if (r.status === 401 || r.status === 403 || r.status === 503) { showToast(t('token_need_toast')); throw new Error('auth'); } return r.json(); }).then(data => {
     if (data.ok) showToast(`✅ ${t('journal_sent_family_toast')} ${contacts.length} ${t('contact_unit')}`);
     else showToast(t('send_fail_toast'));
-  }).catch(() => showToast(t('connection_fail_toast')));
+  }).catch(e => { if (!e || e.message !== 'auth') showToast(t('connection_fail_toast')); });
 }
 
 function sendJournalHandover() {
@@ -5282,15 +5529,15 @@ function sendJournalHandover() {
   const contact = emergencyContacts.find(c => c.name.includes(toName) || toName.includes(c.name));
   if (!contact?.userId) { showToast(t('no_line_confirm_toast').replace('{name}', toName)); return; }
   showToast('📲 ' + t('sending_handover_toast'));
-  fetch(SERVER_URL + '/send-journal', {
+  apiFetch('/send-journal', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ report, contacts: [contact], profileName: window.userProfile?.name }),
     signal: AbortSignal.timeout(10000)
-  }).then(r => r.json()).then(data => {
+  }).then(r => { if (r.status === 401 || r.status === 403 || r.status === 503) { showToast(t('token_need_toast')); throw new Error('auth'); } return r.json(); }).then(data => {
     if (data.ok) showToast(`✅ ${t('journal_sent_handover_toast')} ${toName}`);
     else showToast(t('send_fail_toast'));
-  }).catch(() => showToast(t('connection_fail_toast')));
+  }).catch(e => { if (!e || e.message !== 'auth') showToast(t('connection_fail_toast')); });
 }
 
 // ════════════════════════════════════════
@@ -5341,7 +5588,7 @@ function renderAlertLog() {
       : `<span style="font-size:10px;background:var(--g100);color:var(--g400);padding:1px 7px;border-radius:6px;font-weight:700;">${t('not_notified_word')}</span>`;
     return `<div style="background:${bg};border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;">
       <div>
-        <div style="font-size:12px;font-weight:800;color:var(--g700);">${a.type ? t('alert_label_' + a.type) : a.label}</div>
+        <div style="font-size:12px;font-weight:800;color:var(--g700);">${a.type ? t('alert_label_' + a.type) : esc(a.label)}</div>
         <div style="font-size:11px;color:var(--g500);margin-top:2px;">${a.value || ''}</div>
       </div>
       <div style="text-align:right;">
@@ -5407,7 +5654,7 @@ async function autoAlertAI(triggerType, data) {
 
   try {
     // 呼叫 AI 生成分析摘要
-    const r = await fetch(SERVER_URL + '/ai-journal', {
+    const r = await apiFetch('/ai-journal', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -5423,7 +5670,7 @@ async function autoAlertAI(triggerType, data) {
     const report = result.ok ? result.report : `${trigger.label}\n數值：${valueStr}\n\n建議持續監測並告知醫師。`;
 
     // 傳送給所有有 userId 的聯絡人
-    await fetch(SERVER_URL + '/send-journal', {
+    await apiFetch('/send-journal', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -5445,6 +5692,24 @@ async function autoAlertAI(triggerType, data) {
 const LANGS = {
   'zh-TW': {
     name: '繁體中文', flag: '🇹🇼',
+    token_title: "🔑 家庭密語",
+    token_sub: "輸入家人提供的密語，App 才能連到後端同步資料與發送通知。只會存在這支手機上。",
+    token_placeholder: "貼上或輸入密語",
+    token_save: "儲存並測試",
+    token_clear: "清除",
+    token_status_none: "尚未設定密語",
+    token_status_ok: "✅ 已連線",
+    token_status_wrong: "❌ 密語錯誤，或伺服器尚未設定",
+    token_status_offline: "⚠️ 已設定密語，但目前連不上伺服器",
+    offline_saved_toast: "⚠️ 離線中：已存本機，恢復網路後自動補發",
+    offline_resent_toast: "✅ 已補發通知給家屬",
+    call_119_btn: "📞 撥打 119 求救",
+    token_empty_toast: "請先輸入密語",
+    token_save_fail_toast: "無法儲存，請檢查瀏覽器設定",
+    token_ok_toast: "✅ 密語正確，已連線",
+    token_wrong_toast: "❌ 密語不正確，請再確認",
+    token_cleared_toast: "已清除密語",
+    token_need_toast: "請先到「設定」輸入家庭密語，否則無法發送通知",
     greet_morning: '☀️ 早安', greet_noon: '🌤️ 午安', greet_evening: '🌙 晚安', greet_night: '🌛 深夜了',
     home: '首頁', settings: '設定', journal: '日誌',
     sos_label: 'SOS', sos_sub: '緊急求助',
@@ -5903,7 +6168,7 @@ const LANGS = {
 
     privacy_required_toast: '⚠️ 須同意隱私政策才能使用', remind_later_toast: '⏰ 30分鐘後再提醒',
     pdf_exporting_toast: '📄 PDF 匯出中…', share_line_toast: '💬 分享至 LINE',
-    caregiver_notified_toast: '📞 已通知照護人員', call_1966_toast: '📞 請撥打 1966 長照服務專線',
+    contact_failed_toast: '⚠️ 通知未送出，請直接電話聯繫', caregiver_notified_toast: '📞 已通知照護人員', call_1966_toast: '📞 請撥打 1966 長照服務專線',
     select_status_first_toast: '⚠️ 請先選擇今天的狀態！', stress_recorded_toast: '✅ 今日壓力狀態已記錄！',
     plan_deleted_toast: '🗑️ 已刪除計畫', enter_activity_name_toast: '⚠️ 請輸入活動名稱',
     select_weekday_toast: '⚠️ 請選擇星期', added_to_week_toast: '✅ 已新增「{name}」到週',
@@ -6003,6 +6268,24 @@ const LANGS = {
   },
   'zh-CN': {
     name: '简体中文', flag: '🇨🇳',
+    token_title: "🔑 家庭密语",
+    token_sub: "输入家人提供的密语，App 才能连接后端同步数据和发送通知。只会保存在这部手机上。",
+    token_placeholder: "粘贴或输入密语",
+    token_save: "保存并测试",
+    token_clear: "清除",
+    token_status_none: "尚未设置密语",
+    token_status_ok: "✅ 已连接",
+    token_status_wrong: "❌ 密语错误，或服务器尚未设置",
+    token_status_offline: "⚠️ 已设置密语，但目前连不上服务器",
+    offline_saved_toast: "⚠️ 离线中：已存本机，恢复网络后自动补发",
+    offline_resent_toast: "✅ 已补发通知给家属",
+    call_119_btn: "📞 拨打 119 求救",
+    token_empty_toast: "请先输入密语",
+    token_save_fail_toast: "无法保存，请检查浏览器设置",
+    token_ok_toast: "✅ 密语正确，已连接",
+    token_wrong_toast: "❌ 密语不正确，请再确认",
+    token_cleared_toast: "已清除密语",
+    token_need_toast: "请先到“设置”输入家庭密语，否则无法发送通知",
     greet_morning: '☀️ 早安', greet_noon: '🌤️ 午安', greet_evening: '🌙 晚安', greet_night: '🌛 深夜了',
     home: '首页', settings: '设置', journal: '日志',
     sos_label: 'SOS', sos_sub: '紧急求助',
@@ -6139,7 +6422,7 @@ const LANGS = {
 
     privacy_required_toast: '⚠️ 须同意隐私政策才能使用', remind_later_toast: '⏰ 30分钟后再提醒',
     pdf_exporting_toast: '📄 PDF 汇出中…', share_line_toast: '💬 分享至 LINE',
-    caregiver_notified_toast: '📞 已通知护理人员', call_1966_toast: '📞 请拨打 1966 长照服务专线',
+    contact_failed_toast: '⚠️ 通知未送出，请直接电话联系', caregiver_notified_toast: '📞 已通知护理人员', call_1966_toast: '📞 请拨打 1966 长照服务专线',
     select_status_first_toast: '⚠️ 请先选择今天的状态！', stress_recorded_toast: '✅ 今日压力状态已记录！',
     plan_deleted_toast: '🗑️ 已删除计划', enter_activity_name_toast: '⚠️ 请输入活动名称',
     select_weekday_toast: '⚠️ 请选择星期', added_to_week_toast: '✅ 已新增「{name}」到周',
@@ -6373,6 +6656,24 @@ const LANGS = {
   },
   'id': {
     name: 'Bahasa Indonesia', flag: '🇮🇩',
+    token_title: "🔑 Kode Rahasia Keluarga",
+    token_sub: "Masukkan kode rahasia dari keluarga agar aplikasi dapat terhubung ke server untuk sinkronisasi data dan mengirim notifikasi. Hanya disimpan di ponsel ini.",
+    token_placeholder: "Tempel atau ketik kode rahasia",
+    token_save: "Simpan & Uji",
+    token_clear: "Hapus",
+    token_status_none: "Kode rahasia belum diatur",
+    token_status_ok: "✅ Terhubung",
+    token_status_wrong: "❌ Kode salah atau server belum dikonfigurasi",
+    token_status_offline: "⚠️ Kode sudah diatur, tetapi server tidak terjangkau",
+    offline_saved_toast: "⚠️ Offline: tersimpan, akan dikirim otomatis saat online",
+    offline_resent_toast: "✅ Pemberitahuan tertunda telah dikirim",
+    call_119_btn: "📞 Telepon 119",
+    token_empty_toast: "Masukkan kode rahasia dulu",
+    token_save_fail_toast: "Gagal menyimpan, periksa pengaturan browser",
+    token_ok_toast: "✅ Kode benar, terhubung",
+    token_wrong_toast: "❌ Kode salah, periksa kembali",
+    token_cleared_toast: "Kode rahasia dihapus",
+    token_need_toast: "Masukkan kode rahasia keluarga di “Pengaturan” dulu, jika tidak notifikasi tidak bisa dikirim",
     greet_morning: '☀️ Selamat Pagi', greet_noon: '🌤️ Selamat Siang', greet_evening: '🌙 Selamat Malam', greet_night: '🌛 Malam larut',
     home: 'Beranda', settings: 'Pengaturan', journal: 'Jurnal',
     sos_label: 'SOS', sos_sub: 'Bantuan Darurat',
@@ -6807,7 +7108,7 @@ const LANGS = {
 
     privacy_required_toast: '⚠️ Harus menyetujui kebijakan privasi untuk menggunakan', remind_later_toast: '⏰ Ingatkan lagi 30 menit lagi',
     pdf_exporting_toast: '📄 Mengekspor PDF…', share_line_toast: '💬 Bagikan ke LINE',
-    caregiver_notified_toast: '📞 Petugas perawatan telah diberi tahu', call_1966_toast: '📞 Silakan hubungi hotline layanan LTC 1966',
+    contact_failed_toast: '⚠️ Notifikasi gagal terkirim, silakan hubungi langsung lewat telepon', caregiver_notified_toast: '📞 Petugas perawatan telah diberi tahu', call_1966_toast: '📞 Silakan hubungi hotline layanan LTC 1966',
     select_status_first_toast: '⚠️ Silakan pilih status hari ini terlebih dahulu!', stress_recorded_toast: '✅ Status stres hari ini telah dicatat!',
     plan_deleted_toast: '🗑️ Rencana telah dihapus', enter_activity_name_toast: '⚠️ Silakan masukkan nama aktivitas',
     select_weekday_toast: '⚠️ Silakan pilih hari', added_to_week_toast: '✅ "{name}" ditambahkan ke minggu ',
@@ -6910,6 +7211,24 @@ const LANGS = {
   },
   'vi': {
     name: 'Tiếng Việt', flag: '🇻🇳',
+    token_title: "🔑 Mật mã gia đình",
+    token_sub: "Nhập mật mã do người nhà cung cấp để ứng dụng kết nối máy chủ, đồng bộ dữ liệu và gửi thông báo. Chỉ lưu trên điện thoại này.",
+    token_placeholder: "Dán hoặc nhập mật mã",
+    token_save: "Lưu và kiểm tra",
+    token_clear: "Xóa",
+    token_status_none: "Chưa đặt mật mã",
+    token_status_ok: "✅ Đã kết nối",
+    token_status_wrong: "❌ Mật mã sai hoặc máy chủ chưa được cấu hình",
+    token_status_offline: "⚠️ Đã đặt mật mã nhưng chưa kết nối được máy chủ",
+    offline_saved_toast: "⚠️ Ngoại tuyến: đã lưu, sẽ tự gửi khi có mạng",
+    offline_resent_toast: "✅ Đã gửi bù thông báo",
+    call_119_btn: "📞 Gọi 119",
+    token_empty_toast: "Vui lòng nhập mật mã trước",
+    token_save_fail_toast: "Không thể lưu, hãy kiểm tra cài đặt trình duyệt",
+    token_ok_toast: "✅ Mật mã đúng, đã kết nối",
+    token_wrong_toast: "❌ Mật mã không đúng, vui lòng kiểm tra lại",
+    token_cleared_toast: "Đã xóa mật mã",
+    token_need_toast: "Hãy vào “Cài đặt” nhập mật mã gia đình trước, nếu không sẽ không gửi được thông báo",
     greet_morning: '☀️ Chào buổi sáng', greet_noon: '🌤️ Chào buổi trưa', greet_evening: '🌙 Chào buổi tối', greet_night: '🌛 Đêm khuya rồi',
     home: 'Trang chủ', settings: 'Cài đặt', journal: 'Nhật ký',
     sos_label: 'SOS', sos_sub: 'Khẩn cấp',
@@ -7179,7 +7498,7 @@ const LANGS = {
 
     privacy_required_toast: '⚠️ Phải đồng ý chính sách bảo mật để sử dụng', remind_later_toast: '⏰ Nhắc lại sau 30 phút',
     pdf_exporting_toast: '📄 Đang xuất PDF…', share_line_toast: '💬 Chia sẻ qua LINE',
-    caregiver_notified_toast: '📞 Đã thông báo cho nhân viên chăm sóc', call_1966_toast: '📞 Vui lòng gọi đường dây nóng chăm sóc dài hạn 1966',
+    contact_failed_toast: '⚠️ Chưa gửi được thông báo, vui lòng gọi điện trực tiếp', caregiver_notified_toast: '📞 Đã thông báo cho nhân viên chăm sóc', call_1966_toast: '📞 Vui lòng gọi đường dây nóng chăm sóc dài hạn 1966',
     select_status_first_toast: '⚠️ Vui lòng chọn trạng thái hôm nay trước!', stress_recorded_toast: '✅ Trạng thái căng thẳng hôm nay đã được ghi lại!',
     plan_deleted_toast: '🗑️ Đã xóa kế hoạch', enter_activity_name_toast: '⚠️ Vui lòng nhập tên hoạt động',
     select_weekday_toast: '⚠️ Vui lòng chọn thứ trong tuần', added_to_week_toast: '✅ Đã thêm "{name}" vào tuần ',
@@ -7418,7 +7737,7 @@ const LANGS = {
 
     privacy_required_toast: '⚠️ Dapat sumang-ayon sa patakaran sa privacy para magamit', remind_later_toast: '⏰ Ipaalala ulit pagkalipas ng 30 minuto',
     pdf_exporting_toast: '📄 Ine-export ang PDF…', share_line_toast: '💬 I-share sa LINE',
-    caregiver_notified_toast: '📞 Naabisuhan na ang caregiver', call_1966_toast: '📞 Pakitawagan ang 1966 LTC service hotline',
+    contact_failed_toast: '⚠️ Hindi naipadala ang abiso, tumawag nang direkta', caregiver_notified_toast: '📞 Naabisuhan na ang caregiver', call_1966_toast: '📞 Pakitawagan ang 1966 LTC service hotline',
     select_status_first_toast: '⚠️ Piliin muna ang status ngayong araw!', stress_recorded_toast: '✅ Naitala na ang stress status ngayong araw!',
     plan_deleted_toast: '🗑️ Naburang plano', enter_activity_name_toast: '⚠️ Pakilagay ang pangalan ng aktibidad',
     select_weekday_toast: '⚠️ Pumili ng araw', added_to_week_toast: '✅ Naidagdag ang "{name}" sa linggo ng ',
@@ -7684,18 +8003,102 @@ function setLang(lang) {
 
 let currentRole = 'caregiver';
 
+// ── 家屬專用入口：網址加 ?role=family ─────────────
+const FAMILY_MODE = (() => { try { return new URLSearchParams(location.search).get('role') === 'family'; } catch(e) { return false; } })();
+let familyTimer = null;
+const FAMILY_POLL_MS = 10000;   // 家屬端每 10 秒向伺服器更新一次
+let familyBusy = false;
+// 手機切回前景、網路恢復時立刻更新（背景分頁的計時器常被瀏覽器暫停）
+['visibilitychange','focus','online'].forEach(ev => window.addEventListener(ev, () => {
+  if (FAMILY_MODE && getAppToken() && !document.hidden) refreshFamily(false);
+}));
+
+function familyLinkUrl() { return location.origin + location.pathname + '?role=family'; }
+async function copyFamilyLink() {
+  const u = familyLinkUrl();
+  try { await navigator.clipboard.writeText(u); showToast('已複製家屬連結'); }
+  catch(e) { window.prompt('請複製這個連結：', u); }
+}
+function showFamilyQR() {
+  const area = document.getElementById('family-qr-area'), img = document.getElementById('family-qr-img');
+  if (!area || !img) return;
+  img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' + encodeURIComponent(familyLinkUrl());
+  area.style.display = 'block';
+}
+
+function startFamilyMode() {
+  currentRole = 'family';
+  ['assessment','privacy-screen','login-screen','profiles-screen'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (id === 'assessment') el.classList.add('done'); else el.style.display = 'none';
+  });
+  const sw = document.getElementById('fv-switch-btn'); if (sw) sw.style.display = 'none';
+  const lo = document.getElementById('fv-logout-btn'); if (lo) lo.style.display = 'inline-block';
+  const ed = document.getElementById('fv-respite-edit'); if (ed) ed.style.display = 'none';
+  if (!getAppToken()) { showFamilyGate(''); return; }
+  refreshFamily(true);
+  familyTimer = setInterval(() => refreshFamily(false), FAMILY_POLL_MS);
+}
+function familyLogout() {
+  if (!confirm('登出後需要重新輸入家庭密語才能查看，確定登出嗎？')) return;
+  try { localStorage.removeItem(TOKEN_KEY); } catch(e) {}
+  if (familyTimer) { clearInterval(familyTimer); familyTimer = null; }
+  serverOnline = false; serverAuthFail = false; window.userProfile = null;
+  const ov = document.getElementById('family-view-overlay'); if (ov) ov.style.display = 'none';
+  showFamilyGate('已登出');
+}
+function showFamilyGate(msg) {
+  const g = document.getElementById('family-gate'); if (g) g.style.display = 'flex';
+  const m = document.getElementById('fg-msg'); if (m) m.textContent = msg || '';
+}
+async function familyGateSubmit() {
+  const inp = document.getElementById('fg-token');
+  const v = ((inp && inp.value) || '').trim();
+  if (!v) { showFamilyGate('請輸入家庭密語'); return; }
+  try { localStorage.setItem(TOKEN_KEY, v); } catch(e) { showFamilyGate('無法儲存，請關閉無痕模式後再試'); return; }
+  inp.value = '';
+  showFamilyGate('連線中…');
+  await refreshFamily(true);
+  if (!familyTimer && !serverAuthFail && serverOnline) familyTimer = setInterval(() => refreshFamily(false), FAMILY_POLL_MS);
+}
+async function refreshFamily(first) {
+  if (familyBusy) return;
+  familyBusy = true;
+  try { await refreshFamilyInner(first); } finally { familyBusy = false; }
+}
+async function refreshFamilyInner(first) {
+  await checkServer();
+  if (serverAuthFail) {
+    try { localStorage.removeItem(TOKEN_KEY); } catch(e) {}
+    showFamilyGate('密語不正確或已失效，請向家人確認');
+    return;
+  }
+  const p = dbLoad().profile;
+  if (!serverOnline && !p) { showFamilyGate('目前連不上伺服器，請稍後再試'); return; }
+  if (!p) { showFamilyGate('伺服器上還沒有這位長輩的個人檔案。請請長輩（或照顧者）用自己的手機開啟銀安APP一次，會自動補傳，然後再重新整理這個頁面'); return; }
+  window.userProfile = p;
+  const g = document.getElementById('family-gate'); if (g) g.style.display = 'none';
+  renderFamilyView();
+  const ov = document.getElementById('family-view-overlay'); if (ov) ov.style.display = 'flex';
+}
+
 function toggleRoleView() {
+  if (FAMILY_MODE) return;
+  // role-switch-icon / role-switch-label 不一定存在於選單中，用 setText 做防呆，避免拋出例外
+  const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  const overlay = document.getElementById('family-view-overlay');
   if (currentRole === 'caregiver') {
     currentRole = 'family';
     renderFamilyView();
-    document.getElementById('family-view-overlay').style.display = 'flex';
-    document.getElementById('role-switch-icon').textContent = '🏠';
-    document.getElementById('role-switch-label').textContent = t('caregiver_view_plain');
+    if (overlay) overlay.style.display = 'flex';
+    setText('role-switch-icon', '🏠');
+    setText('role-switch-label', t('caregiver_view_plain'));
   } else {
     currentRole = 'caregiver';
-    document.getElementById('family-view-overlay').style.display = 'none';
-    document.getElementById('role-switch-icon').textContent = '👨‍👩‍👧';
-    document.getElementById('role-switch-label').textContent = t('family_view');
+    if (overlay) overlay.style.display = 'none';
+    setText('role-switch-icon', '👨‍👩‍👧');
+    setText('role-switch-label', t('family_view'));
   }
 }
 
@@ -7728,12 +8131,12 @@ function renderFamilyView() {
     const lastMed    = (db.med_logs||[]).slice(-1)[0];
     subj.innerHTML = `<div style="display:flex;align-items:center;gap:12px;">
       <div style="width:48px;height:48px;border-radius:50%;background:var(--blue-l);display:flex;align-items:center;justify-content:center;font-size:26px;">${av}</div>
-      <div><div style="font-size:17px;font-weight:900;color:var(--g700);">${trName(p.name)}</div>
+      <div><div style="font-size:17px;font-weight:900;color:var(--g700);">${esc(trName(p.name))}</div>
       <div style="font-size:12px;color:var(--g500);margin-top:2px;">${riskLabel[p.risk]||''}</div></div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
       ${lastStress?`<span style="background:var(--green-l);color:var(--green);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">${t('recent_mood_label')} ${lastStress.emoji}</span>`:''}
-      ${lastMed?`<span style="background:var(--blue-l);color:var(--blue-m);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">${t('recent_med_label')} ${trSeed(lastMed.name)}</span>`:''}
+      ${lastMed?`<span style="background:var(--blue-l);color:var(--blue-m);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">${t('recent_med_label')} ${esc(trSeed(lastMed.name))}</span>`:''}
       ${sosToday>0?`<span style="background:var(--red-l);color:var(--red-d);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">⚠️ ${t('today_sos_count').replace('{n}', sosToday)}</span>`:`<span style="background:var(--green-l);color:var(--green);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">✅ ${t('no_emergency_events')}</span>`}
     </div>`;
   }
@@ -7754,7 +8157,7 @@ function renderFamilyView() {
           return `<div style="position:relative;padding:0 0 12px 20px;">
             <div style="position:absolute;left:-5px;top:3px;width:10px;height:10px;border-radius:50%;background:var(--blue-m);border:2px solid white;"></div>
             <div style="font-size:10px;color:var(--g400);font-weight:700;">${tt}</div>
-            <div style="font-size:13px;color:var(--g700);font-weight:600;"><span style="margin-right:6px;">${e.icon}</span>${e.text}</div>
+            <div style="font-size:13px;color:var(--g700);font-weight:600;"><span style="margin-right:6px;">${esc(e.icon)}</span>${esc(e.text)}</div>
           </div>`;
         }).join('')
       : `<div style="font-size:13px;color:var(--g400);text-align:center;padding:12px;">${t('no_activity_record')}</div>`;
@@ -7797,8 +8200,8 @@ function renderFamilyView() {
                     isTomorrow ? `<span style="background:var(--green-l);color:var(--green);padding:1px 7px;border-radius:8px;font-size:10px;font-weight:800;">${t('tomorrow_badge')}</span>` : '';
       return `<div style="background:white;border-radius:12px;padding:12px 14px;box-shadow:0 2px 8px rgba(0,0,0,0.06);display:flex;align-items:center;gap:10px;${isToday?'border-left:3px solid var(--blue-m);':''}">
         <div style="font-size:20px;">${p.icon||'📅'}</div>
-        <div style="flex:1;"><div style="font-size:13px;font-weight:800;color:var(--g700);">${trSeed(p.name)} ${badge}</div>
-        <div style="font-size:11px;color:var(--g500);">${t('week_day_prefix')}${DAY_LABELS[p.day]} ${trSeed(p.time)}</div></div>
+        <div style="flex:1;"><div style="font-size:13px;font-weight:800;color:var(--g700);">${esc(trSeed(p.name))} ${badge}</div>
+        <div style="font-size:11px;color:var(--g500);">${t('week_day_prefix')}${DAY_LABELS[p.day]} ${esc(trSeed(p.time))}</div></div>
       </div>`;
     }).join('') : `<div style="font-size:13px;color:var(--g400);text-align:center;padding:12px;">${t('no_respite_this_week')}</div>`;
   }
@@ -7810,7 +8213,7 @@ function renderFamilyView() {
   const fvAlertMsg = document.getElementById('fv-alert-msg');
   if (fvAlert && lastAct) {
     const threshold = p?.risk === 'high' ? 2 : p?.risk === 'mid' ? 3 : 4;
-    const h = (Date.now() - lastAct) / 3600000;
+    const h = awakeSilentHours(lastAct);
     fvAlert.style.display = h >= threshold ? 'block' : 'none';
     if (h >= threshold && fvAlertMsg) fvAlertMsg.textContent = t('silence_alert_msg_short').replace('{h}', Math.floor(h)).replace('{time}', lastAct.toLocaleString(localeCode(),{hour:'2-digit',minute:'2-digit'}));
   } else if (fvAlert) fvAlert.style.display = 'none';
@@ -7839,12 +8242,12 @@ function renderSOSContacts() {
     return `<div class="cc" id="sos-cc-${i}">
       <span class="cc-av">${av}</span>
       <div style="flex:1">
-        <div class="cc-n">${c.name}</div>
-        <div class="cc-r" id="sos-cc-${i}-status">${c.relation ? c.relation + '・' : ''}${statusTxt}</div>
+        <div class="cc-n">${esc(c.name)}</div>
+        <div class="cc-r" id="sos-cc-${i}-status">${c.relation ? esc(c.relation) + '・' : ''}${statusTxt}</div>
       </div>
       <div class="cc-actions">
-        ${hasLINE ? `<button class="cc-act-btn cc-line" onclick="openLINEChat('${c.lineId||''}','sos-cc-${i}')" title="${t('open_line_chat_title')}">💬</button>` : ''}
-        ${hasPhone ? `<button class="cc-act-btn cc-call" onclick="startCallDirect('${c.name}','${av}','${c.phone}')" title="${t('call_phone_title')}">📞</button>` : ''}
+        ${hasLINE ? `<button class="cc-act-btn cc-line" onclick="openLINEChat(${escJs(c.lineId||'')},'sos-cc-${i}')" title="${t('open_line_chat_title')}">💬</button>` : ''}
+        ${hasPhone ? `<button class="cc-act-btn cc-call" onclick="startCallDirect(${escJs(c.name)},${escJs(av)},${escJs(c.phone)})" title="${t('call_phone_title')}">📞</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -7852,7 +8255,7 @@ function renderSOSContacts() {
 
 function openLINEChat(lineId, ccId) {
   if (lineId) {
-    window.open(`https://line.me/R/ti/p/~${lineId}`, '_blank');
+    window.open(`https://line.me/R/ti/p/~${encodeURIComponent(lineId)}`, '_blank');
   } else {
     window.open(`https://line.me/R/ti/p/@862swulo`, '_blank');
   }
@@ -7947,18 +8350,51 @@ function onPageEnter(id) {
 }
 
 let toastTimer;
+// ── 家庭密語：儲存 / 清除 / 狀態 ─────────────────
+function refreshTokenStatus() {
+  const el = document.getElementById('app-token-status');
+  if (!el) return;
+  let key = 'token_status_none', color = 'var(--g500)';
+  if (getAppToken()) {
+    if (serverOnline)        { key = 'token_status_ok';      color = 'var(--green)'; }
+    else if (serverAuthFail) { key = 'token_status_wrong';   color = '#C53030'; }
+    else                     { key = 'token_status_offline'; color = '#975A16'; }
+  }
+  el.textContent = t(key);
+  el.style.color = color;
+}
+
+async function saveAppToken() {
+  const inp = document.getElementById('app-token-input');
+  const v = ((inp && inp.value) || '').trim();
+  if (!v) { showToast(t('token_empty_toast')); return; }
+  try { localStorage.setItem(TOKEN_KEY, v); }
+  catch(e) { showToast(t('token_save_fail_toast')); return; }
+  inp.value = '';
+  tokenWarned = false;
+  await checkServer();
+  showToast(serverOnline ? t('token_ok_toast') : t('token_wrong_toast'));
+}
+
+function clearAppToken() {
+  try { localStorage.removeItem(TOKEN_KEY); } catch(e) {}
+  serverOnline = false;
+  serverAuthFail = false;
+  updateServerBadge(false);
+  showToast(t('token_cleared_toast'));
+}
+
 // ════════════════════════════════════════
-// 📄 健康報表：匯出 PDF／分享 LINE
+// 📄 健康報表：匯出 PDF／傳 LINE 給家屬
 // ════════════════════════════════════════
 const RPT_I18N = {
-  'zh-TW': { title:'銀安 APP 健康報表', period:'過去 7 天', who:'照護對象', gen:'產生時間', dt:'日期時間', bp:'血壓 (mmHg)', hr:'心跳 (bpm)', st:'狀態', none:'尚無血壓紀錄，請先輸入數值', sum:'共 {n} 筆，異常 {m} 筆', foot:'本報表由銀安 APP 產生，僅供就診參考，不能取代醫師診斷。', line_head:'【銀安 APP 健康報表】', latest:'最近一次', abn:'異常' },
-  'zh-CN': { title:'银安 APP 健康报表', period:'过去 7 天', who:'照护对象', gen:'生成时间', dt:'日期时间', bp:'血压 (mmHg)', hr:'心跳 (bpm)', st:'状态', none:'暂无血压记录，请先输入数值', sum:'共 {n} 笔，异常 {m} 笔', foot:'本报表由银安 APP 生成，仅供就诊参考，不能取代医师诊断。', line_head:'【银安 APP 健康报表】', latest:'最近一次', abn:'异常' },
-  'id':    { title:'Laporan Kesehatan Yin-An APP', period:'7 hari terakhir', who:'Penerima perawatan', gen:'Dibuat', dt:'Tanggal & waktu', bp:'Tekanan darah (mmHg)', hr:'Detak jantung (bpm)', st:'Status', none:'Belum ada catatan tekanan darah', sum:'Total {n} catatan, abnormal {m}', foot:'Laporan ini dibuat oleh Yin-An APP, hanya sebagai referensi kunjungan dokter.', line_head:'[Laporan Kesehatan Yin-An APP]', latest:'Terakhir', abn:'Abnormal' },
-  'vi':    { title:'Báo cáo sức khỏe Yin-An APP', period:'7 ngày qua', who:'Người được chăm sóc', gen:'Thời gian tạo', dt:'Ngày giờ', bp:'Huyết áp (mmHg)', hr:'Nhịp tim (bpm)', st:'Trạng thái', none:'Chưa có ghi chép huyết áp', sum:'Tổng {n} lần, bất thường {m}', foot:'Báo cáo do Yin-An APP tạo, chỉ để tham khảo khi khám bệnh.', line_head:'[Báo cáo sức khỏe Yin-An APP]', latest:'Gần nhất', abn:'Bất thường' },
-  'fil':   { title:'Ulat sa Kalusugan ng Yin-An APP', period:'Nakaraang 7 araw', who:'Inaalagaan', gen:'Ginawa', dt:'Petsa at oras', bp:'Presyon (mmHg)', hr:'Tibok ng puso (bpm)', st:'Katayuan', none:'Wala pang tala ng presyon', sum:'Kabuuang {n} tala, abnormal {m}', foot:'Ginawa ng Yin-An APP, para lamang sa sanggunian sa konsulta.', line_head:'[Ulat sa Kalusugan ng Yin-An APP]', latest:'Pinakahuli', abn:'Abnormal' }
+  'zh-TW': { title:'銀安 APP 健康報表', period:'過去 7 天', who:'照護對象', gen:'產生時間', dt:'日期時間', bp:'血壓 (mmHg)', hr:'心跳 (bpm)', st:'狀態', none:'尚無血壓紀錄，請先輸入數值', sum:'共 {n} 筆，異常 {m} 筆', foot:'本報表由銀安 APP 產生，僅供就診參考，不能取代醫師診斷。', latest:'最近一次', sent:'已傳送給', noprint:'此瀏覽器無法列印，請改用 Chrome 或 Safari 開啟' },
+  'zh-CN': { title:'银安 APP 健康报表', period:'过去 7 天', who:'照护对象', gen:'生成时间', dt:'日期时间', bp:'血压 (mmHg)', hr:'心跳 (bpm)', st:'状态', none:'暂无血压记录，请先输入数值', sum:'共 {n} 笔，异常 {m} 笔', foot:'本报表由银安 APP 生成，仅供就诊参考，不能取代医师诊断。', latest:'最近一次', sent:'已发送给', noprint:'此浏览器无法打印，请改用 Chrome 或 Safari 打开' },
+  'id':    { title:'Laporan Kesehatan Yin-An APP', period:'7 hari terakhir', who:'Penerima perawatan', gen:'Dibuat', dt:'Tanggal & waktu', bp:'Tekanan darah (mmHg)', hr:'Detak jantung (bpm)', st:'Status', none:'Belum ada catatan tekanan darah', sum:'Total {n} catatan, abnormal {m}', foot:'Laporan ini dibuat oleh Yin-An APP, hanya sebagai referensi kunjungan dokter.', latest:'Terakhir', sent:'Terkirim ke', noprint:'Peramban ini tidak bisa mencetak, gunakan Chrome atau Safari' },
+  'vi':    { title:'Báo cáo sức khỏe Yin-An APP', period:'7 ngày qua', who:'Người được chăm sóc', gen:'Thời gian tạo', dt:'Ngày giờ', bp:'Huyết áp (mmHg)', hr:'Nhịp tim (bpm)', st:'Trạng thái', none:'Chưa có ghi chép huyết áp', sum:'Tổng {n} lần, bất thường {m}', foot:'Báo cáo do Yin-An APP tạo, chỉ để tham khảo khi khám bệnh.', latest:'Gần nhất', sent:'Đã gửi tới', noprint:'Trình duyệt này không in được, hãy dùng Chrome hoặc Safari' },
+  'fil':   { title:'Ulat sa Kalusugan ng Yin-An APP', period:'Nakaraang 7 araw', who:'Inaalagaan', gen:'Ginawa', dt:'Petsa at oras', bp:'Presyon (mmHg)', hr:'Tibok ng puso (bpm)', st:'Katayuan', none:'Wala pang tala ng presyon', sum:'Kabuuang {n} tala, abnormal {m}', foot:'Ginawa ng Yin-An APP, para lamang sa sanggunian sa konsulta.', latest:'Pinakahuli', sent:'Naipadala sa', noprint:'Hindi makapag-print ang browser na ito' }
 };
 function rptT() { return RPT_I18N[currentLang] || RPT_I18N['zh-TW']; }
-function rptEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function rptFmt(ts) {
   const d = new Date(ts), p = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
@@ -7966,22 +8402,34 @@ function rptFmt(ts) {
 function getReportData() {
   const db = dbLoad();
   const since = Date.now() - 7 * 24 * 3600 * 1000;
-  const rows = (db.bp_logs || [])
-    .filter(l => l && l._ts && new Date(l._ts).getTime() >= since)
-    .sort((a, b) => new Date(a._ts) - new Date(b._ts))
-    .map(l => {
-      const s = getBPStatus(l.sys, l.dia);
-      const abnormal = !!(s && s.level !== 'normal') || (l.hr && (l.hr > 100 || l.hr < 60));
-      return { ts: l._ts, sys: l.sys, dia: l.dia, hr: l.hr || 0, label: s ? String(s.label).replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/, '').trim() : '', abnormal };
+  let src = (db.bp_logs || []).filter(l => l && l._ts && new Date(l._ts).getTime() >= since)
+    .map(l => ({ ts: l._ts, sys: l.sys, dia: l.dia, hr: l.hr || 0 }));
+  // 備援：本機資料庫沒有時間戳記時，改用畫面上趨勢圖的 7 天資料（「今」＝現在，其餘依星期推回最近一天）
+  if (!src.length && Array.isArray(bpLogs) && bpLogs.length) {
+    const wk = ['日','一','二','三','四','五','六'];
+    src = bpLogs.map(b => {
+      let d = new Date();
+      if (b.date !== '今') {
+        const want = wk.indexOf(b.date);
+        for (let i = 1; i <= 6 && want >= 0; i++) { const c = new Date(Date.now() - i * 864e5); if (c.getDay() === want) { d = c; d.setHours(12, 0, 0, 0); break; } }
+      }
+      return { ts: d.toISOString(), sys: b.sys, dia: b.dia, hr: b.hr || 0 };
     });
+  }
+  const rows = src.sort((a, b) => new Date(a.ts) - new Date(b.ts)).map(l => {
+    const s = getBPStatus(l.sys, l.dia);
+    const abnormal = !!(s && s.level !== 'normal') || !!(l.hr && (l.hr > 100 || l.hr < 60));
+    return { ts: l.ts, sys: l.sys, dia: l.dia, hr: l.hr, abnormal, label: s ? String(s.label).replace(/^[^一-鿿A-Za-z0-9]+/, '').trim() : '' };
+  });
   const prof = db.profile || window.userProfile || {};
   return { name: prof.name || '', rows };
 }
 function exportReportPDF() {
   const T = rptT(), d = getReportData();
   if (!d.rows.length) { showToast(T.none); return; }
+  if (typeof window.print !== 'function') { showToast(T.noprint); return; }
   const abn = d.rows.filter(r => r.abnormal).length;
-  const tr = d.rows.map(r => `<tr${r.abnormal ? ' style="background:#FFF5F5"' : ''}><td>${rptEsc(rptFmt(r.ts))}</td><td>${r.sys}/${r.dia}</td><td>${r.hr || '--'}</td><td>${rptEsc(r.label)}</td></tr>`).join('');
+  const tr = d.rows.map(r => `<tr${r.abnormal ? ' style="background:#FFF5F5"' : ''}><td>${esc(rptFmt(r.ts))}</td><td>${r.sys}/${r.dia}</td><td>${r.hr || '--'}</td><td>${esc(r.label)}</td></tr>`).join('');
   let box = document.getElementById('print-report');
   if (!box) {
     box = document.createElement('div'); box.id = 'print-report';
@@ -7990,32 +8438,46 @@ function exportReportPDF() {
     st.textContent = '#print-report{display:none}@media print{html,body{display:block!important;height:auto!important;min-height:0!important;overflow:visible!important;background:#fff!important;margin:0!important;padding:0!important}body>*:not(#print-report){display:none!important}#print-report{display:block!important;position:static!important;width:100%!important;box-sizing:border-box;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;color:#1a202c;padding:8mm}@page{margin:12mm}}';
     document.head.appendChild(st);
   }
-  box.innerHTML = `<h1 style="font-size:22px;margin:0 0 4px">${rptEsc(T.title)}</h1>
-    <div style="font-size:13px;color:#4a5568;margin-bottom:12px">${rptEsc(T.who)}：${rptEsc(d.name || '—')}　｜　${rptEsc(T.period)}　｜　${rptEsc(T.gen)}：${rptEsc(rptFmt(Date.now()))}</div>
+  box.innerHTML = `<h1 style="font-size:22px;margin:0 0 4px">${esc(T.title)}</h1>
+    <div style="font-size:13px;color:#4a5568;margin-bottom:12px">${esc(T.who)}：${esc(d.name || '—')}　｜　${esc(T.period)}　｜　${esc(T.gen)}：${esc(rptFmt(Date.now()))}</div>
     <table style="width:100%;border-collapse:collapse;font-size:14px;text-align:center" border="1" cellpadding="8">
-      <thead><tr style="background:#EDF2F7"><th>${rptEsc(T.dt)}</th><th>${rptEsc(T.bp)}</th><th>${rptEsc(T.hr)}</th><th>${rptEsc(T.st)}</th></tr></thead>
+      <thead><tr style="background:#EDF2F7"><th>${esc(T.dt)}</th><th>${esc(T.bp)}</th><th>${esc(T.hr)}</th><th>${esc(T.st)}</th></tr></thead>
       <tbody>${tr}</tbody></table>
-    <div style="margin-top:10px;font-size:14px;font-weight:700">${rptEsc(T.sum.replace('{n}', d.rows.length).replace('{m}', abn))}</div>
-    <div style="margin-top:18px;font-size:12px;color:#718096">${rptEsc(T.foot)}</div>`;
+    <div style="margin-top:10px;font-size:14px;font-weight:700">${esc(T.sum.replace('{n}', d.rows.length).replace('{m}', abn))}</div>
+    <div style="margin-top:18px;font-size:12px;color:#718096">${esc(T.foot)}</div>`;
   const clean = () => { box.innerHTML = ''; window.removeEventListener('afterprint', clean); };
   window.addEventListener('afterprint', clean);
   showToast(t('pdf_exporting_toast'));
   setTimeout(() => window.print(), 150);
 }
-function shareReportLine() {
+// 透過後端以 LINE 把健康報表摘要傳給「已綁定 LINE 的緊急聯絡人」（與日誌轉寄同一條路徑）
+async function shareReportLine() {
   const T = rptT(), d = getReportData();
   if (!d.rows.length) { showToast(T.none); return; }
   const abn = d.rows.filter(r => r.abnormal).length;
   const last = d.rows[d.rows.length - 1];
-  const lines = [T.line_head, `${T.who}：${d.name || '—'}（${T.period}）`,
-    `${T.sum.replace('{n}', d.rows.length).replace('{m}', abn)}`,
+  const lines = [`${T.title}（${T.period}）`, T.sum.replace('{n}', d.rows.length).replace('{m}', abn),
     `${T.latest}：${last.sys}/${last.dia} mmHg` + (last.hr ? `，${last.hr} bpm` : '') + (last.label ? `（${last.label}）` : '')];
-  const flagged = d.rows.filter(r => r.abnormal).slice(-3);
-  flagged.forEach(r => lines.push(`⚠️ ${rptFmt(r.ts)}  ${r.sys}/${r.dia}` + (r.label ? `（${r.label}）` : '')));
-  const url = 'https://line.me/R/share?text=' + encodeURIComponent(lines.join('\n'));
-  showToast(t('share_line_toast'));
-  const w = window.open(url, '_blank');
-  if (!w) window.location.href = url;
+  d.rows.filter(r => r.abnormal).slice(-3).forEach(r => lines.push(`⚠️ ${rptFmt(r.ts)}  ${r.sys}/${r.dia}` + (r.label ? `（${r.label}）` : '')));
+  const contacts = emergencyContacts.filter(c => c.userId);
+  if (!contacts.length) {
+    showToast(t('no_line_userid_toast'));
+    if (navigator.share) { try { await navigator.share({ title: T.title, text: lines.join('\n') }); } catch(e) {} }
+    return;
+  }
+  if (!getAppToken()) { showToast(t('token_need_toast')); return; }
+  showToast('📲 ' + t('sending'));
+  try {
+    const r = await apiFetch('/send-journal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ report: lines.join('\n'), contacts, profileName: window.userProfile?.name }),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (r.status === 401 || r.status === 403 || r.status === 503) { showToast(t('token_need_toast')); return; }
+    const data = await r.json();
+    showToast(data.ok ? `✅ ${T.sent} ${data.sent != null ? data.sent : contacts.length} ${t('contact_unit')}` : t('send_fail_toast'));
+  } catch(e) { showToast(t('connection_fail_toast')); }
 }
 
 function showToast(msg) {
