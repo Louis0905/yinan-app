@@ -71,12 +71,6 @@ html,body{height:100%;width:100%;font-family:var(--font);background:#0f1117;disp
   #assessment,#privacy-screen,#login-screen,#profiles-screen,#family-view-overlay,#family-gate{
     border-radius:0!important;
   }
-  /* 家屬視角頂部：在瀏覽器分頁裡，系統狀態列已經在畫面外面，原本為「假狀態列」預留的 52px 會變成一大塊空藍帶，
-     所以只留一般的間距；加到主畫面（全螢幕 App）時狀態列壓在畫面上，才需要保留上方空間。 */
-  #family-view-overlay > div:first-child{padding-top:20px!important;}
-}
-@media (max-width:500px) and (display-mode:standalone){
-  #family-view-overlay > div:first-child{padding-top:52px!important;}
 }
 
 /* Status bar - 顏色跟隨頁面 hero 背景自動調整 */
@@ -8010,7 +8004,6 @@ function setLang(lang) {
 let currentRole = 'caregiver';
 
 // ── 家屬專用入口：網址加 ?role=family ─────────────
-try { if (new URLSearchParams(location.search).get('role') === 'family') { const m = document.createElement('meta'); m.name = 'theme-color'; m.content = '#1a365d'; document.head.appendChild(m); } } catch(e) {}
 const FAMILY_MODE = (() => { try { return new URLSearchParams(location.search).get('role') === 'family'; } catch(e) { return false; } })();
 let familyTimer = null;
 const FAMILY_POLL_MS = 10000;   // 家屬端每 10 秒向伺服器更新一次
