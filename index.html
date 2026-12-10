@@ -8424,31 +8424,91 @@ function getReportData() {
   const prof = db.profile || window.userProfile || {};
   return { name: prof.name || '', rows };
 }
-function exportReportPDF() {
+// 產生真正的 PDF 檔（不依賴 window.print()，iPhone「加入主畫面」的全螢幕 App 也能用）：
+// 先把報表畫成 A4 圖片，再包成 PDF；之後用系統分享選單「儲存到檔案」或傳給 LINE，電腦則直接下載。
+function buildReportPDFBytes(T, d) {
+  const W = 1240, H = 1754, ROWS = 24, PAD = 90;
+  const font = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+  const abn = d.rows.filter(r => r.abnormal).length;
+  const pages = [];
+  const total = Math.max(1, Math.ceil(d.rows.length / ROWS));
+  for (let p = 0; p < total; p++) {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    g.textBaseline = 'middle';
+    g.fillStyle = '#1a202c'; g.font = `700 52px ${font}`; g.textAlign = 'left';
+    g.fillText(T.title, PAD, 120);
+    g.fillStyle = '#4a5568'; g.font = `400 28px ${font}`;
+    g.fillText(`${T.who}：${d.name || '—'}　|　${T.period}　|　${T.gen}：${rptFmt(Date.now())}`, PAD, 185);
+    const cols = [PAD, 430, 670, 850, W - PAD];
+    let y = 235;
+    g.fillStyle = '#EDF2F7'; g.fillRect(PAD, y, W - 2 * PAD, 62);
+    g.fillStyle = '#1a202c'; g.font = `700 28px ${font}`; g.textAlign = 'center';
+    [T.dt, T.bp, T.hr, T.st].forEach((h, i) => g.fillText(h, (cols[i] + cols[i + 1]) / 2, y + 31));
+    y += 62;
+    d.rows.slice(p * ROWS, (p + 1) * ROWS).forEach(r => {
+      if (r.abnormal) { g.fillStyle = '#FFF5F5'; g.fillRect(PAD, y, W - 2 * PAD, 56); }
+      g.fillStyle = r.abnormal ? '#C53030' : '#1a202c'; g.font = `400 25px ${font}`;
+      [rptFmt(r.ts), `${r.sys}/${r.dia}`, r.hr ? String(r.hr) : '--', r.label].forEach((v, i) => g.fillText(v, (cols[i] + cols[i + 1]) / 2, y + 28));
+      g.strokeStyle = '#E2E8F0'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(PAD, y + 56); g.lineTo(W - PAD, y + 56); g.stroke();
+      y += 56;
+    });
+    if (p === total - 1) {
+      g.fillStyle = '#1a202c'; g.font = `700 30px ${font}`; g.textAlign = 'left';
+      g.fillText(T.sum.replace('{n}', d.rows.length).replace('{m}', abn), PAD, y + 55);
+    }
+    g.fillStyle = '#718096'; g.font = `400 24px ${font}`; g.textAlign = 'left';
+    g.fillText(T.foot, PAD, H - 90);
+    if (total > 1) { g.textAlign = 'right'; g.fillText(`${p + 1} / ${total}`, W - PAD, H - 90); }
+    const b64 = cv.toDataURL('image/jpeg', 0.92).split(',')[1];
+    const bin = atob(b64), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    pages.push(u8);
+  }
+  // 手工組 PDF：每頁一張 A4（595×842 pt）的 JPEG
+  const enc = new TextEncoder(), chunks = [], offs = [];
+  let len = 0;
+  const put = x => { const u = typeof x === 'string' ? enc.encode(x) : x; chunks.push(u); len += u.length; };
+  const obj = (n, fn) => { offs[n] = len; put(`${n} 0 obj\n`); fn(); put('\nendobj\n'); };
+  put('%PDF-1.4\n');
+  const N = pages.length, kids = pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+  obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => put(`<< /Type /Pages /Kids [${kids}] /Count ${N} >>`));
+  pages.forEach((jpg, i) => {
+    const pg = 3 + i * 3, ct = pg + 1, im = pg + 2, content = `q 595 0 0 842 0 0 cm /Im0 Do Q`;
+    obj(pg, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>`));
+    obj(ct, () => put(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+    obj(im, () => { put(`<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); put(jpg); put('\nendstream'); });
+  });
+  const xref = len, cnt = 3 + N * 3;
+  put(`xref\n0 ${cnt}\n0000000000 65535 f \n`);
+  for (let i = 1; i < cnt; i++) put(String(offs[i]).padStart(10, '0') + ' 00000 n \n');
+  put(`trailer\n<< /Size ${cnt} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  const out = new Uint8Array(len); let o = 0;
+  chunks.forEach(c => { out.set(c, o); o += c.length; });
+  return out;
+}
+async function exportReportPDF() {
   const T = rptT(), d = getReportData();
   if (!d.rows.length) { showToast(T.none); return; }
-  if (typeof window.print !== 'function') { showToast(T.noprint); return; }
-  const abn = d.rows.filter(r => r.abnormal).length;
-  const tr = d.rows.map(r => `<tr${r.abnormal ? ' style="background:#FFF5F5"' : ''}><td>${esc(rptFmt(r.ts))}</td><td>${r.sys}/${r.dia}</td><td>${r.hr || '--'}</td><td>${esc(r.label)}</td></tr>`).join('');
-  let box = document.getElementById('print-report');
-  if (!box) {
-    box = document.createElement('div'); box.id = 'print-report';
-    document.body.appendChild(box);
-    const st = document.createElement('style');
-    st.textContent = '#print-report{display:none}@media print{html,body{display:block!important;height:auto!important;min-height:0!important;overflow:visible!important;background:#fff!important;margin:0!important;padding:0!important}body>*:not(#print-report){display:none!important}#print-report{display:block!important;position:static!important;width:100%!important;box-sizing:border-box;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;color:#1a202c;padding:8mm}@page{margin:12mm}}';
-    document.head.appendChild(st);
-  }
-  box.innerHTML = `<h1 style="font-size:22px;margin:0 0 4px">${esc(T.title)}</h1>
-    <div style="font-size:13px;color:#4a5568;margin-bottom:12px">${esc(T.who)}：${esc(d.name || '—')}　｜　${esc(T.period)}　｜　${esc(T.gen)}：${esc(rptFmt(Date.now()))}</div>
-    <table style="width:100%;border-collapse:collapse;font-size:14px;text-align:center" border="1" cellpadding="8">
-      <thead><tr style="background:#EDF2F7"><th>${esc(T.dt)}</th><th>${esc(T.bp)}</th><th>${esc(T.hr)}</th><th>${esc(T.st)}</th></tr></thead>
-      <tbody>${tr}</tbody></table>
-    <div style="margin-top:10px;font-size:14px;font-weight:700">${esc(T.sum.replace('{n}', d.rows.length).replace('{m}', abn))}</div>
-    <div style="margin-top:18px;font-size:12px;color:#718096">${esc(T.foot)}</div>`;
-  const clean = () => { box.innerHTML = ''; window.removeEventListener('afterprint', clean); };
-  window.addEventListener('afterprint', clean);
+  let bytes;
+  try { bytes = buildReportPDFBytes(T, d); } catch(e) { showToast(t('send_fail_toast')); return; }
+  const name = 'yinan-health-report-' + new Date().toISOString().slice(0, 10) + '.pdf';
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const file = new File([blob], name, { type: 'application/pdf' });
   showToast(t('pdf_exporting_toast'));
-  setTimeout(() => window.print(), 150);
+  // 手機：系統分享選單（可「儲存到檔案」、傳 LINE、AirDrop…）
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: T.title }); return; }
+    catch(e) { if (e && e.name === 'AbortError') return; }
+  }
+  // 電腦或不支援分享的瀏覽器：直接下載；再不行就開新分頁
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => { try { if (!window.open(url, '_blank')) location.href = url; } catch(e) {} }, 600);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 // 透過後端以 LINE 把健康報表摘要傳給「已綁定 LINE 的緊急聯絡人」（與日誌轉寄同一條路徑）
 async function shareReportLine() {
