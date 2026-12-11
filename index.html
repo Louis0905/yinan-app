@@ -3270,6 +3270,19 @@ async function joinHousehold(fromGate) {
   showToast(r.status === 401 ? '家庭密語不正確' : r.status === 409 ? '你已經加入另一個家庭' : '加入失敗，請稍後再試');
   return false;
 }
+async function showTransferCode() {
+  const r = await authCall('POST', '/auth/transfer', {});
+  const el = document.getElementById('transfer-box'); if (!el) return;
+  if (r.status !== 200) { el.textContent = '產生失敗，請稍後再試'; return; }
+  el.innerHTML = '轉移碼：<b style="font-size:22px;letter-spacing:3px;">' + esc(r.body.code) + '</b><br><span style="font-size:12px;color:var(--g500);">2 分鐘內有效、只能用一次。到主畫面的銀安 App →設定→個人登入，輸入這組代碼。</span>';
+}
+async function redeemTransferCode() {
+  const inp = document.getElementById('transfer-input'); const v = ((inp && inp.value) || '').trim();
+  if (!v) { showToast('請輸入轉移碼'); return; }
+  const r = await authCall('POST', '/auth/transfer/redeem', { code: v });
+  if (r.status === 200 && r.body.session) { setSession(r.body.session); showToast('登入完成'); await refreshAuth(); }
+  else showToast('轉移碼不正確或已過期');
+}
 async function lineLogout() {
   if (!confirm('登出後這支手機將不再以個人身分連線，確定登出嗎？')) return;
   await authCall('POST', '/auth/logout', {});
@@ -3289,7 +3302,10 @@ function renderAuthCard() {
   let h = '<div style="font-size:15px;font-weight:800;color:var(--g700);">🪪 個人登入（LINE）</div>';
   if (!authState.user) {
     h += '<div style="font-size:12px;color:var(--g500);margin-top:2px;line-height:1.6;">用自己的 LINE 帳號登入，系統會記得你是誰、是什麼角色，管理者可以隨時調整或撤銷。緊急求助（SOS／119）不需要登入。</div>'
-      + '<button onclick="startLineLogin()" style="' + btn + 'margin-top:10px;width:100%;background:#06C755;color:white;">使用 LINE 登入</button>';
+      + '<button onclick="startLineLogin()" style="' + btn + 'margin-top:10px;width:100%;background:#06C755;color:white;">使用 LINE 登入</button>'
+      + '<div style="font-size:12px;color:var(--g500);margin-top:12px;line-height:1.6;">在主畫面 App 登入後跑到瀏覽器？先在瀏覽器完成登入，按「產生轉移碼」，再把代碼輸入這裡：</div>'
+      + '<div style="display:flex;gap:8px;margin-top:6px;"><input class="ff-input" id="transfer-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="轉移碼（8 碼）" style="flex:1;margin:0;">'
+      + '<button onclick="redeemTransferCode()" style="' + btn + 'background:var(--blue-m);color:white;">確認</button></div>';
   } else {
     h += '<div style="font-size:13px;color:var(--g700);margin-top:6px;">已登入：<b>' + esc(authState.user.name || '（未提供名稱）') + '</b>'
       + (authState.household ? '｜' + esc(authState.household.name || '家庭') + '｜角色：<b>' + esc(ROLE_LABEL[authState.household.role] || authState.household.role) + '</b>' : '') + '</div>';
@@ -3308,6 +3324,7 @@ function renderAuthCard() {
           + (mine ? '' : '<button onclick="removeMemberUi(' + escJs(m.id) + ')" style="font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid #FEB2B2;color:#C53030;background:white;cursor:pointer;">撤銷</button>') + '</div>';
       });
     }
+    h += '<button onclick="showTransferCode()" style="' + btn + 'margin-top:10px;width:100%;background:white;color:var(--blue-m);border:2px solid var(--blue-m);">產生轉移碼（帶到主畫面 App）</button><div id="transfer-box" style="margin-top:8px;font-size:14px;color:var(--g700);line-height:1.6;"></div>';
     h += '<button onclick="lineLogout()" style="' + btn + 'margin-top:10px;width:100%;background:white;color:var(--g700);border:2px solid var(--g200);">登出</button>';
   }
   box.innerHTML = h;
