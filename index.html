@@ -1388,7 +1388,7 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
       <div class="chart-card">
         <div class="cc-t" data-i18n="bp_trend_title">📈 血壓趨勢（7天）<span>mmHg</span></div>
         <div class="bar-chart" id="bp-chart">
-          <div class="y-ax"><span>160</span><span>130</span><span>100</span></div>
+          <div class="y-ax"><span>180</span><span>110</span><span>40</span></div>
         </div>
         <div class="legend">
           <span><span class="ld" style="background:var(--red)"></span><span data-i18n="legend_high">偏高</span></span>
@@ -4026,9 +4026,9 @@ function renderBPChart() {
     chart.innerHTML = `<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--g400);font-size:13px;flex-direction:column;gap:6px;padding:12px 0;"><span style="font-size:28px;">📊</span>${t('no_bp_records')}</div>`;
     return;
   }
-  const maxSys = 160; const minSys = 100; const range = maxSys - minSys;
+  const maxSys = 180; const minSys = 40; const range = maxSys - minSys; // 收縮壓與舒張壓共用同一比例尺
   const maxH = 80;
-  chart.innerHTML = '<div class="y-ax"><span>160</span><span>130</span><span>100</span></div>';
+  chart.innerHTML = '<div class="y-ax"><span>180</span><span>110</span><span>40</span></div>';
   bpLogs.forEach(b => {
     const isHigh = b.sys >= 140;
     const sysH = Math.max(4, Math.round(((b.sys - minSys) / range) * maxH));
@@ -5137,7 +5137,7 @@ function renderFamilyDashboard() {
       <div><div style="font-size:17px;font-weight:900;color:var(--g700);">${esc(name)}</div>
       <div style="font-size:12px;color:var(--g500);">${riskMap[p?.risk]||t('not_assessed_label')}</div></div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        ${lastStress?`<span style="background:var(--green-l);color:var(--green);padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;">${t('recent_mood_label')} ${lastStress.emoji}</span>`:''}
+        ${lastStress?`<span style="background:var(--green-l);color:var(--green);padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;">${t('recent_mood_label')} ${esc(lastStress.emoji||'')}</span>`:''}
         ${lastMed?`<span style="background:var(--blue-l);color:var(--blue-m);padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;">${t('recent_med_label')} ${esc(trSeed(lastMed.name))}</span>`:''}
         ${lastSOS?`<span style="background:var(--red-l);color:var(--red-d);padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;">⚠️ ${t('has_sos_record')}</span>`:`<span style="background:var(--green-l);color:var(--green);padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;">✅ ${t('no_emergency_events')}</span>`}
       </div>`;
@@ -5427,17 +5427,17 @@ function renderJournalHistory() {
     el.innerHTML = `<div style="font-size:13px;color:var(--g400);text-align:center;padding:16px;">${t('no_journal')}</div>`;
     return;
   }
-  el.innerHTML = list.slice(0, 8).map((j, i) => {
+  el.innerHTML = list.slice(0, 8).map((j) => {
     const d = new Date(j._ts).toLocaleString(localeCode(), { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
     const badge = j.mode === 'handover'
       ? `<span style="background:var(--blue-l);color:var(--blue-m);padding:1px 7px;border-radius:8px;font-size:10px;font-weight:800;">${t('journal_filter_handover')}</span>`
       : `<span style="background:var(--green-l);color:var(--green);padding:1px 7px;border-radius:8px;font-size:10px;font-weight:800;">${t('journal_filter_daily')}</span>`;
-    return `<div style="background:white;border-radius:12px;padding:12px 14px;box-shadow:var(--sh);cursor:pointer;" onclick="showHistoryJournal(${journalHistory.length-1-i})">
+    return `<div style="background:white;border-radius:12px;padding:12px 14px;box-shadow:var(--sh);cursor:pointer;" onclick="showHistoryJournal(${journalHistory.indexOf(j)})">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-        <div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:var(--g700);">${badge} ${j.profileName||t('journal_elder_fallback')} ${t('journal_entry_suffix')}</div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:var(--g700);">${badge} ${esc(j.profileName||t('journal_elder_fallback'))} ${t('journal_entry_suffix')}</div>
         <div style="font-size:11px;color:var(--g400);">${d}</div>
       </div>
-      <div style="font-size:12px;color:var(--g500);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${(j.rawText||'').slice(0,40)}…</div>
+      <div style="font-size:12px;color:var(--g500);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${esc((j.rawText||'').slice(0,40))}…</div>
     </div>`;
   }).join('');
 }
@@ -8284,7 +8284,7 @@ function renderFamilyView() {
       <div style="font-size:12px;color:var(--g500);margin-top:2px;">${riskLabel[p.risk]||''}</div></div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-      ${lastStress?`<span style="background:var(--green-l);color:var(--green);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">${t('recent_mood_label')} ${lastStress.emoji}</span>`:''}
+      ${lastStress?`<span style="background:var(--green-l);color:var(--green);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">${t('recent_mood_label')} ${esc(lastStress.emoji||'')}</span>`:''}
       ${lastMed?`<span style="background:var(--blue-l);color:var(--blue-m);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">${t('recent_med_label')} ${esc(trSeed(lastMed.name))}</span>`:''}
       ${sosToday>0?`<span style="background:var(--red-l);color:var(--red-d);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">⚠️ ${t('today_sos_count').replace('{n}', sosToday)}</span>`:`<span style="background:var(--green-l);color:var(--green);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">✅ ${t('no_emergency_events')}</span>`}
     </div>`;
