@@ -890,6 +890,7 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
     <div style="background:linear-gradient(135deg,#2b6cb0,#3182CE);padding:16px 24px 20px;">
       <div style="font-size:22px;font-weight:900;color:white;margin-bottom:4px;" data-i18n="profiles_header">👥 照護對象</div>
       <div style="font-size:13px;color:rgba(255,255,255,0.8);margin-bottom:14px;" data-i18n="profile_sub">選擇或新增照護對象</div>
+      <div id="profiles-auth-status" style="display:none;margin-bottom:10px;font-size:12px;font-weight:700;color:rgba(255,255,255,0.9);"></div>
       <button id="profiles-login-link" onclick="openAccountPanel()" style="display:none;margin-bottom:10px;padding:7px 14px;border-radius:12px;border:none;background:#06C755;color:white;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);">🪪 LINE 登入／轉移碼</button>
       <!-- 語言切換：一開始（尚未選擇/新增照護對象前）就能切換語言 -->
       <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -3362,7 +3363,9 @@ async function setMemberRole(id, role) { const r = await authCall('POST', '/auth
 async function removeMemberUi(id) { if (!confirm('確定要撤銷這位成員嗎？對方的登入會立即失效。')) return; const r = await authCall('POST', '/auth/members/remove', { userId: id }); showToast(r.status === 200 ? '已撤銷成員' : '無法撤銷（至少要保留一位管理者）'); await refreshAuth(); }
 const ROLE_LABEL = { owner: '管理者', caregiver: '照顧者', family: '家屬' };
 function renderAuthCard() {
-  ['asmnt-login-link', 'profiles-login-link'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = authState.enabled ? (id === 'asmnt-login-link' ? 'block' : 'inline-block') : 'none'; });
+  ['asmnt-login-link', 'profiles-login-link'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = (authState.enabled && !authState.user) ? (id === 'asmnt-login-link' ? 'block' : 'inline-block') : 'none'; });
+  const pst = document.getElementById('profiles-auth-status');
+  if (pst) { pst.style.display = authState.user ? 'block' : 'none'; pst.textContent = authState.user ? '🪪 已登入：' + (authState.user.name || '') + (authState.household ? '｜' + (ROLE_LABEL[authState.household.role] || '') : '') : ''; }
   const lb = document.getElementById('fg-line-btn'); if (lb) lb.style.display = (authState.enabled && !authState.user) ? 'block' : 'none';
   const box = document.getElementById('auth-card'); if (!box) return;
   if (!authState.enabled) { box.style.display = 'none'; return; }
