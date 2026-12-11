@@ -2707,7 +2707,7 @@ function renderPlanList() {
       el.className = 'plan-item';
       el.dataset.id = p.id;
       el.innerHTML = `
-        <div class="pi-ico">${p.icon}</div>
+        <div class="pi-ico">${esc(p.icon)}</div>
         <div style="flex:1">
           <div class="pi-n">${esc(trSeed(p.name))}</div>
           <div class="pi-d">${t('week_day_prefix')}${DAY_LABELS[p.day]}　${esc(trSeed(p.time))}</div>
@@ -2998,7 +2998,7 @@ function buildResult() {
   document.getElementById('result-area').innerHTML = `
     <span class="risk-badge ${risk.color}">${risk.icon} ${t('risk_level')}：${risk.label}（${score} ${t('score_unit')}）</span>
     <div class="result-profile">
-      <div class="rp-name">👤 ${name}</div>
+      <div class="rp-name">👤 ${esc(name)}</div>
       <div class="rp-tags">${tagsHtml || `<span class="rp-tag tag-green">${t('general_elder_tag')}</span>`}</div>
       <div style="font-size:12px;font-weight:700;color:var(--g500);margin-bottom:8px;">📌 ${t('sug_section_title')}</div>
       <div class="rp-suggests">${sugHtml}</div>
@@ -3373,12 +3373,16 @@ async function postToServer(endpoint, data) {
       serverAuthFail = true;
       updateServerBadge(false);
       try { showToast(t('token_wrong_toast')); } catch(e) {}
+      return false;
     } else if (notify && !r.ok) {
       enqueuePending(endpoint, data); warnOfflineSaved(endpoint);
+      return false;
     }
+    return r.ok;
   } catch(e) {
     console.warn('Server post failed, data saved locally:', endpoint);
     if (notify) { enqueuePending(endpoint, data); warnOfflineSaved(endpoint); }
+    return false;
   }
 }
 
@@ -3549,15 +3553,16 @@ function submitStress() {
   }
   const payload = { emoji: selectedStress.emoji, level: selectedStress.level, note, user: window.userProfile?.name || '未知', contacts: emergencyContacts };
   dbPush('stress_logs', payload);
-  postToServer('/stress', payload);
+  const stressPosted = postToServer('/stress', payload);
   const dot = document.getElementById('today-trend-dot');
   const levelMap = { green: 'var(--green-l)', yellow: '#FFFFF0', red: 'var(--red-l)' };
   dot.style.background = levelMap[selectedStress.level]; dot.style.fontSize = '15px'; dot.textContent = selectedStress.emoji;
   if (alertStrip) alertStrip.style.display = selectedStress.level === 'red' ? 'flex' : 'none';
   syncStressUI(selectedStress.emoji, selectedStress.level, true);
-  // 本地異常紀錄（server 端會自動發 LINE）
+  // 本地異常紀錄：後端確認收到請求後才標成「已通知」
   if (selectedStress.level === 'red') {
-    pushAlertLog('stress_red', t('alert_label_stress_red'), selectedStress.emoji, true);
+    const ai = pushAlertLog('stress_red', t('alert_label_stress_red'), selectedStress.emoji, false);
+    stressPosted.then(ok => { if (ok) markAlertsNotified([ai]); }).catch(() => {});
   }
   showToast(t('stress_recorded_toast'));
 }
@@ -3864,8 +3869,8 @@ function updateHomeCards() {
   const bpBadge = document.getElementById('home-bp-badge');
   const bpSub   = document.getElementById('home-bp-sub');
   if (bpBadge && lastBP && lastBP.date === '今') {
-    const high = lastBP.sys >= 140 || lastBP.dia >= 90;
-    const low  = lastBP.sys < 110;
+    const high = ['crisis','high2','high1','pre','elevated'].includes(getBPStatus(lastBP.sys, lastBP.dia)?.level);
+    const low  = getBPStatus(lastBP.sys, lastBP.dia)?.level === 'low';
     bpBadge.textContent = high ? t('bp_high_badge') : low ? t('bp_low_badge') : t('bp_normal_badge');
     bpBadge.style.background = high ? 'var(--red-l)' : low ? '#FFFBEB' : 'var(--green-l)';
     bpBadge.style.color = high ? 'var(--red-d)' : low ? '#744210' : 'var(--green)';
@@ -3891,7 +3896,7 @@ let bpLogs = []; // 從 localStorage 載入，見 dbInit
 
 function getBPStatus(sys, dia) {
   if (!sys || !dia) return null;
-  // 依衛福部血壓分類標準
+  // 參考國內血壓分類（一般性提醒，非診斷）
   if (sys >= 180 || dia >= 120) return { label: t('bp_crisis'), bg:'#FFF5F5', color:'#C53030', level:'crisis' };
   if (sys >= 160 || dia >= 100) return { label: t('bp_stage2'), bg:'#FFF5F5', color:'#C53030', level:'high2' };
   if (sys >= 140 || dia >= 90)  return { label: t('bp_stage1'), bg:'#FFF5F5', color:'#E53E3E', level:'high1' };
@@ -3949,7 +3954,7 @@ function saveBP() {
       hrDisplay.style.color = 'var(--g400)';
     }
   }
-  document.getElementById('rpt-spo2-today').textContent = '98%';
+  document.getElementById('rpt-spo2-today').textContent = '—'; // 系統未提供血氧量測，不顯示假數值
 
   // 血壓警示
   const s = getBPStatus(sys, dia);
@@ -3988,20 +3993,23 @@ function saveBP() {
 
   renderBPChart();
   dbPush('bp_logs', { sys, dia, hr: savedHr });
-  postToServer('/bp', { sys, dia, hr: savedHr, user: window.userProfile?.name, contacts: emergencyContacts });
+  const bpPosted = postToServer('/bp', { sys, dia, hr: savedHr, user: window.userProfile?.name, contacts: emergencyContacts });
   updateHomeCards();
 
-  // 本地異常紀錄（server 端會自動發 LINE，這裡只記錄）
+  // 本地異常紀錄：先記為「未通知」，待後端確認收到請求後才標成「已通知」
   const s2 = getBPStatus(sys, dia);
+  const alertEntries = [];
+  const addAlert = (type, label, value) => { alertEntries.push(pushAlertLog(type, label, value, false)); };
+  bpPosted.then(ok => { if (ok) markAlertsNotified(alertEntries); }).catch(() => {});
   if (s2?.level === 'crisis') {
-    pushAlertLog('bp_crisis', t('alert_label_bp_crisis'), `${sys}/${dia} mmHg`, true);
+    addAlert('bp_crisis', t('alert_label_bp_crisis'), `${sys}/${dia} mmHg`);
   } else if (s2?.level === 'high2' || s2?.level === 'high1') {
-    pushAlertLog('bp_high', t('alert_label_bp_high'), `${sys}/${dia} mmHg`, true);
+    addAlert('bp_high', t('alert_label_bp_high'), `${sys}/${dia} mmHg`);
   }
   if (savedHr && savedHr > 120) {
-    pushAlertLog('hr_high', t('alert_label_hr_high'), `${savedHr} bpm`, true);
+    addAlert('hr_high', t('alert_label_hr_high'), `${savedHr} bpm`);
   } else if (savedHr && savedHr < 50) {
-    pushAlertLog('hr_low', t('alert_label_hr_low'), `${savedHr} bpm`, true);
+    addAlert('hr_low', t('alert_label_hr_low'), `${savedHr} bpm`);
   }
 
   document.getElementById('input-sys').value = '';
@@ -4729,7 +4737,7 @@ function renderTalkPhrases() {
   if (!wrap) return;
   wrap.innerHTML = TALK_PHRASES.map((p, i) => `
     <button onclick="playTalkPhrase(${i})" style="background:white;border-radius:12px;box-shadow:var(--sh);border:none;padding:10px 8px;cursor:pointer;font-family:var(--font);text-align:center;">
-      <div style="font-size:20px;">${p.icon}</div>
+      <div style="font-size:20px;">${esc(p.icon)}</div>
       <div style="font-size:12px;font-weight:700;color:var(--g700);margin-top:4px;">${talkZhText(p)}</div>
       <div style="font-size:11px;color:var(--g400);margin-top:2px;">${p[talkForeignLang]}</div>
     </button>
@@ -5126,7 +5134,7 @@ function renderFamilyDashboard() {
     const name = p?.name || t('care_person');
     card.innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
       <div style="width:48px;height:48px;border-radius:50%;background:var(--blue-l);display:flex;align-items:center;justify-content:center;font-size:24px;">👵</div>
-      <div><div style="font-size:17px;font-weight:900;color:var(--g700);">${name}</div>
+      <div><div style="font-size:17px;font-weight:900;color:var(--g700);">${esc(name)}</div>
       <div style="font-size:12px;color:var(--g500);">${riskMap[p?.risk]||t('not_assessed_label')}</div></div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${lastStress?`<span style="background:var(--green-l);color:var(--green);padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;">${t('recent_mood_label')} ${lastStress.emoji}</span>`:''}
@@ -5177,7 +5185,7 @@ function renderFamilyDashboard() {
     const threshold = risk === 'high' ? 2 : risk === 'mid' ? 3 : 4;
     const h=awakeSilentHours(lastAct);
     sa.style.display=h>=threshold?'block':'none';
-    if(h>=threshold&&sm) sm.textContent=t('silence_alert_msg').replace('{h}', Math.floor(h)).replace('{risk}', risk==='high'?t('high_risk_word'):t('mid_risk_word')).replace('{threshold}', threshold).replace('{time}', lastAct.toLocaleString(localeCode(),{hour:'2-digit',minute:'2-digit'}));
+    if(h>=threshold&&sm) sm.textContent=t('silence_alert_msg').replace('{h}', Math.floor(h)).replace('{risk}', risk==='high'?t('high_risk_word'):risk==='mid'?t('mid_risk_word'):t('low_risk_word')).replace('{threshold}', threshold).replace('{time}', lastAct.toLocaleString(localeCode(),{hour:'2-digit',minute:'2-digit'}));
   } else if(sa) sa.style.display='none';
 
   // 喘息計畫
@@ -5197,7 +5205,7 @@ function renderFamilyDashboard() {
         const badge = isToday ? `<span style="background:var(--blue-l);color:var(--blue-m);padding:1px 7px;border-radius:8px;font-size:10px;font-weight:800;">${t('today_badge')}</span>` :
                       isTomorrow ? `<span style="background:var(--green-l);color:var(--green);padding:1px 7px;border-radius:8px;font-size:10px;font-weight:800;">${t('tomorrow_badge')}</span>` : '';
         return `<div style="background:white;border-radius:12px;padding:12px 14px;box-shadow:var(--sh);display:flex;align-items:center;gap:10px;${isToday?'border-left:3px solid var(--blue-m);':''}">
-          <div style="font-size:20px;">${p.icon||'📅'}</div>
+          <div style="font-size:20px;">${esc(p.icon||'📅')}</div>
           <div style="flex:1;">
             <div style="font-size:13px;font-weight:800;color:var(--g700);">${esc(trSeed(p.name))} ${badge}</div>
             <div style="font-size:11px;color:var(--g500);margin-top:2px;">${t('week_day_prefix')}${DAY_LABELS[p.day]} ${esc(trSeed(p.time))}</div>
@@ -5614,15 +5622,22 @@ function saveAlertLog() {
 }
 
 function pushAlertLog(type, label, value, notified) {
-  alertLog.push({
+  const entry = {
     _ts: new Date().toISOString(),
     type, label, value,
     notified: notified || false,
-  });
+  };
+  alertLog.push(entry);
+  saveAlertLog();
+  renderAlertLog();
+  return entry;
+}
+// 後端確認收到通知請求後，才把對應的異常紀錄標成「已通知」（紀錄若已被清除則略過）
+function markAlertsNotified(entries) {
+  entries.forEach(e => { if (alertLog.includes(e)) e.notified = true; });
   saveAlertLog();
   renderAlertLog();
 }
-
 function renderAlertLog() {
   const el = document.getElementById('alert-log-list');
   if (!el) return;
@@ -6299,7 +6314,7 @@ const LANGS = {
     level_good: '良好', level_normal: '普通', level_high: '偏高', no_activity_record: '尚無活動紀錄',
     this_week_sos: '本週SOS', this_week_med: '本週服藥', high_stress_days: '高壓天數', avg_systolic: '平均收縮壓',
     silence_alert_msg: '已超過 {h} 小時無操作（{risk}警示門檻：{threshold}小時），最後活動：{time}',
-    high_risk_word: '高風險', mid_risk_word: '中風險', no_respite_this_week: '本週無喘息計畫',
+    high_risk_word: '高風險', low_risk_word: '低風險', mid_risk_word: '中風險', no_respite_this_week: '本週無喘息計畫',
     today_badge: '今天', tomorrow_badge: '明天',
     no_contact_method: '⚠️ 未填聯絡方式', scan_line_add_friend: '用 LINE 掃描即可加好友',
     ltc_hero_title: '🏥 長照資源', ltc_hero_sub: '申請連結 + 附近機構', ltc_taiwan_channels: '🇹🇼 台灣長照申請管道',
@@ -6553,7 +6568,7 @@ const LANGS = {
     level_good: '良好', level_normal: '普通', level_high: '偏高', no_activity_record: '尚无活动纪录',
     this_week_sos: '本周SOS', this_week_med: '本周服药', high_stress_days: '高压天数', avg_systolic: '平均收缩压',
     silence_alert_msg: '已超过 {h} 小时无操作（{risk}警示门槛：{threshold}小时），最后活动：{time}',
-    high_risk_word: '高风险', mid_risk_word: '中风险', no_respite_this_week: '本周无喘息计划',
+    high_risk_word: '高风险', low_risk_word: '低风险', mid_risk_word: '中风险', no_respite_this_week: '本周无喘息计划',
     today_badge: '今天', tomorrow_badge: '明天',
     no_contact_method: '⚠️ 未填联络方式', scan_line_add_friend: '用 LINE 扫描即可加好友',
     ltc_hero_title: '🏥 长照资源', ltc_hero_sub: '申请连结 + 附近机构', ltc_taiwan_channels: '🇹🇼 台湾长照申请管道',
@@ -7275,7 +7290,7 @@ const LANGS = {
     level_good: 'Baik', level_normal: 'Biasa', level_high: 'Tinggi', no_activity_record: 'Belum ada catatan aktivitas',
     this_week_sos: 'SOS Minggu Ini', this_week_med: 'Obat Minggu Ini', high_stress_days: 'Hari Stres Tinggi', avg_systolic: 'Rata-rata Sistolik',
     silence_alert_msg: 'Sudah {h} jam tanpa aktivitas (ambang batas risiko {risk}: {threshold} jam), aktivitas terakhir: {time}',
-    high_risk_word: 'risiko tinggi', mid_risk_word: 'risiko sedang', no_respite_this_week: 'Tidak ada rencana istirahat minggu ini',
+    high_risk_word: 'risiko tinggi', low_risk_word: 'risiko rendah', mid_risk_word: 'risiko sedang', no_respite_this_week: 'Tidak ada rencana istirahat minggu ini',
     today_badge: 'Hari ini', tomorrow_badge: 'Besok',
     no_contact_method: '⚠️ Belum diisi cara kontak', scan_line_add_friend: 'Pindai dengan LINE untuk berteman',
     ltc_hero_title: '🏥 Sumber Daya LTC', ltc_hero_sub: 'Link pendaftaran + Fasilitas terdekat', ltc_taiwan_channels: '🇹🇼 Saluran Pendaftaran LTC Taiwan',
@@ -7677,7 +7692,7 @@ const LANGS = {
     level_good: 'Tốt', level_normal: 'Bình thường', level_high: 'Cao', no_activity_record: 'Chưa có nhật ký hoạt động',
     this_week_sos: 'SOS Tuần Này', this_week_med: 'Thuốc Tuần Này', high_stress_days: 'Ngày Căng Thẳng Cao', avg_systolic: 'Huyết Áp Tâm Thu TB',
     silence_alert_msg: 'Đã hơn {h} giờ không hoạt động (ngưỡng cảnh báo {risk}: {threshold} giờ), hoạt động cuối: {time}',
-    high_risk_word: 'nguy cơ cao', mid_risk_word: 'nguy cơ trung bình', no_respite_this_week: 'Không có kế hoạch nghỉ ngơi tuần này',
+    high_risk_word: 'nguy cơ cao', low_risk_word: 'nguy cơ thấp', mid_risk_word: 'nguy cơ trung bình', no_respite_this_week: 'Không có kế hoạch nghỉ ngơi tuần này',
     today_badge: 'Hôm nay', tomorrow_badge: 'Ngày mai',
     no_contact_method: '⚠️ Chưa điền cách liên hệ', scan_line_add_friend: 'Dùng LINE quét để kết bạn',
     ltc_hero_title: '🏥 Tài nguyên chăm sóc dài hạn', ltc_hero_sub: 'Link đăng ký + Cơ sở gần đây', ltc_taiwan_channels: '🇹🇼 Kênh đăng ký LTC Đài Loan',
@@ -7916,7 +7931,7 @@ const LANGS = {
     level_good: 'Mabuti', level_normal: 'Normal', level_high: 'Mataas', no_activity_record: 'Wala pang record ng aktibidad',
     this_week_sos: 'SOS Ngayong Linggo', this_week_med: 'Gamot Ngayong Linggo', high_stress_days: 'Araw ng Mataas na Stress', avg_systolic: 'Avg. Systolic',
     silence_alert_msg: 'Mahigit {h} oras nang walang aktibidad (threshold ng alerto {risk}: {threshold} oras), huling aktibidad: {time}',
-    high_risk_word: 'mataas na panganib', mid_risk_word: 'katamtamang panganib', no_respite_this_week: 'Walang respite plan ngayong linggo',
+    high_risk_word: 'mataas na panganib', low_risk_word: 'mababang panganib', mid_risk_word: 'katamtamang panganib', no_respite_this_week: 'Walang respite plan ngayong linggo',
     today_badge: 'Ngayon', tomorrow_badge: 'Bukas',
     no_contact_method: '⚠️ Walang contact method', scan_line_add_friend: 'I-scan gamit ang LINE para mag-friend',
     ltc_hero_title: '🏥 LTC Resources', ltc_hero_sub: 'Link sa aplikasyon + Malapit na pasilidad', ltc_taiwan_channels: '🇹🇼 Mga Channel ng Aplikasyon sa LTC ng Taiwan',
@@ -8326,7 +8341,7 @@ function renderFamilyView() {
       const badge = isToday ? `<span style="background:var(--blue-l);color:var(--blue-m);padding:1px 7px;border-radius:8px;font-size:10px;font-weight:800;">${t('today_badge')}</span>` :
                     isTomorrow ? `<span style="background:var(--green-l);color:var(--green);padding:1px 7px;border-radius:8px;font-size:10px;font-weight:800;">${t('tomorrow_badge')}</span>` : '';
       return `<div style="background:white;border-radius:12px;padding:12px 14px;box-shadow:0 2px 8px rgba(0,0,0,0.06);display:flex;align-items:center;gap:10px;${isToday?'border-left:3px solid var(--blue-m);':''}">
-        <div style="font-size:20px;">${p.icon||'📅'}</div>
+        <div style="font-size:20px;">${esc(p.icon||'📅')}</div>
         <div style="flex:1;"><div style="font-size:13px;font-weight:800;color:var(--g700);">${esc(trSeed(p.name))} ${badge}</div>
         <div style="font-size:11px;color:var(--g500);">${t('week_day_prefix')}${DAY_LABELS[p.day]} ${esc(trSeed(p.time))}</div></div>
       </div>`;
