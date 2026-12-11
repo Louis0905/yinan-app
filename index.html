@@ -1683,6 +1683,9 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
           <span style="font-size:18px;color:var(--g300);">›</span>
         </div>
 
+        <!-- 個人登入（LINE Login；後端未啟用時自動隱藏） -->
+        <div id="auth-card" class="dark-card" style="display:none;background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);"></div>
+
         <!-- 家庭密語（連線後端用） -->
         <div class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);">
           <div style="font-size:15px;font-weight:800;color:var(--g700);" data-i18n="token_title">🔑 家庭密語</div>
@@ -2198,6 +2201,7 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
     <div style="font-size:13px;color:rgba(255,255,255,0.8);text-align:center;margin:6px 0 22px;line-height:1.7;">輸入家人提供的家庭密語，<br>即可查看照護總覽與異常警示。</div>
     <input class="ff-input" id="fg-token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="家庭密語" style="width:100%;box-sizing:border-box;">
     <button onclick="familyGateSubmit()" style="margin-top:12px;width:100%;padding:14px;border-radius:14px;background:white;color:#2b6cb0;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);">進入</button>
+    <button id="fg-line-btn" onclick="startLineLogin()" style="display:none;margin-top:10px;width:100%;padding:14px;border-radius:14px;background:#06C755;color:white;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);">用 LINE 登入</button>
     <div id="fg-msg" style="font-size:13px;font-weight:700;color:#FED7D7;text-align:center;margin-top:14px;min-height:20px;line-height:1.6;"></div>
   </div>
 
@@ -2276,6 +2280,7 @@ let navStack = ['p-home'];
 
 // Init: push all off-screen right
 document.addEventListener('DOMContentLoaded', () => {
+  handleLineCallback().then(() => refreshAuth()).catch(() => {});
   document.querySelectorAll('.page:not(.active)').forEach(p => p.style.transform = 'translateX(100%)');
   asmntUpdateFooter();
   dbInit();
@@ -3187,8 +3192,125 @@ function apiFetch(path, opts) {
   const headers = Object.assign({}, o.headers || {});
   const tok = getAppToken();
   if (tok) headers['X-App-Token'] = tok;
+  const ses = getSession();
+  if (ses) headers['Authorization'] = 'Bearer ' + ses;
   o.headers = headers;
-  return fetch(SERVER_URL + path, o);
+  const p = fetch(SERVER_URL + path, o);
+  if (ses && path.indexOf('/auth/') !== 0) p.then(r => { if (r.status === 401) verifySession(); }).catch(() => {});
+  return p;
+}
+
+// ── 個人登入（LINE Login）──────────────────────────
+// 登入憑證只存在這支手機；後端只存雜湊。沒登入時仍可只用家庭密語（SOS 永遠不需登入）。
+const SESSION_KEY = 'yinan_session';
+let authState = { enabled: false, requireLogin: false, user: null, household: null, members: null };
+function getSession() { try { return localStorage.getItem(SESSION_KEY) || ''; } catch(e) { return ''; } }
+function setSession(v) { try { if (v) localStorage.setItem(SESSION_KEY, v); else localStorage.removeItem(SESSION_KEY); } catch(e) {} }
+function hasAuth() { return !!(getAppToken() || getSession()); }
+async function authCall(method, path, body) {
+  const headers = { 'Content-Type': 'application/json' };
+  const ses = getSession(); if (ses) headers['Authorization'] = 'Bearer ' + ses;
+  try {
+    const r = await fetch(SERVER_URL + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+    const j = await r.json().catch(() => ({}));
+    return { status: r.status, body: j };
+  } catch (e) { return { status: 0, body: {} }; }
+}
+let verifying = false;
+async function verifySession() {   // 後端回 401 時，確認登入憑證是否真的失效（未加入家庭時 401 不代表憑證失效）
+  if (verifying || !getSession()) return;
+  verifying = true;
+  try { const r = await authCall('GET', '/auth/me'); if (r.status === 401) { setSession(''); authState.user = null; authState.household = null; renderAuthCard(); } }
+  finally { verifying = false; }
+}
+async function refreshAuth() {
+  const c = await authCall('GET', '/auth/config');
+  authState.enabled = !!(c.body && c.body.loginEnabled); authState.requireLogin = !!(c.body && c.body.requireLogin);
+  if (getSession()) {
+    const m = await authCall('GET', '/auth/me');
+    if (m.status === 200) { authState.user = m.body.user; authState.household = m.body.household; }
+    else if (m.status === 401) { setSession(''); authState.user = null; authState.household = null; }
+  } else { authState.user = null; authState.household = null; }
+  authState.members = null;
+  if (authState.household && authState.household.role === 'owner') { const l = await authCall('GET', '/auth/members'); if (l.status === 200) authState.members = l.body.members; }
+  renderAuthCard();
+}
+async function startLineLogin() {
+  const r = await authCall('POST', '/auth/line/start', {});
+  if (r.status !== 200 || !r.body.url) { showToast('目前無法使用 LINE 登入'); return; }
+  try { sessionStorage.setItem('yinan_login_state', r.body.state); if (FAMILY_MODE) sessionStorage.setItem('yinan_login_family', '1'); } catch(e) {}
+  location.href = r.body.url;
+}
+// LINE 授權完成後會導回本頁並帶 ?code=&state=
+async function handleLineCallback() {
+  let q; try { q = new URLSearchParams(location.search); } catch(e) { return; }
+  const code = q.get('code'), state = q.get('state');
+  if (!code || !state) return;
+  let back = false; try { back = sessionStorage.getItem('yinan_login_family') === '1'; sessionStorage.removeItem('yinan_login_family'); sessionStorage.removeItem('yinan_login_state'); } catch(e) {}
+  const clean = location.pathname + (back ? '?role=family' : '');
+  history.replaceState(null, '', clean);   // 立刻把授權碼從網址列拿掉
+  const r = await authCall('POST', '/auth/line/callback', { code, state });
+  if (r.status === 200 && r.body.session) {
+    setSession(r.body.session);
+    if (back && !FAMILY_MODE) { location.replace(clean); return; }
+    showToast('已用 LINE 登入：' + (r.body.user.name || ''));
+  } else showToast('LINE 登入失敗，請再試一次');
+  await refreshAuth();
+  if (FAMILY_MODE && familyGateIsOpen()) refreshFamily(true);
+}
+function familyGateIsOpen() { const g = document.getElementById('family-gate'); return !!g && g.style.display !== 'none'; }
+async function joinHousehold(fromGate) {
+  const inp = document.getElementById(fromGate ? 'fg-token' : 'join-token-input');
+  const v = ((inp && inp.value) || '').trim();
+  if (!v) { showToast('請輸入家庭密語'); return false; }
+  const roleSel = document.getElementById('join-role-select');
+  const role = fromGate ? 'family' : ((roleSel && roleSel.value) || 'caregiver');
+  const r = await authCall('POST', '/auth/join', { token: v, role });
+  if (r.status === 200) { if (inp) inp.value = ''; await refreshAuth(); showToast('已加入家庭'); return true; }
+  showToast(r.status === 401 ? '家庭密語不正確' : r.status === 409 ? '你已經加入另一個家庭' : '加入失敗，請稍後再試');
+  return false;
+}
+async function lineLogout() {
+  if (!confirm('登出後這支手機將不再以個人身分連線，確定登出嗎？')) return;
+  await authCall('POST', '/auth/logout', {});
+  setSession(''); authState.user = null; authState.household = null; authState.members = null;
+  if (familyTimer) { clearInterval(familyTimer); familyTimer = null; }
+  renderAuthCard(); showToast('已登出');
+}
+async function setMemberRole(id, role) { const r = await authCall('POST', '/auth/members/role', { userId: id, role }); showToast(r.status === 200 ? '已更新角色' : '更新失敗'); await refreshAuth(); }
+async function removeMemberUi(id) { if (!confirm('確定要撤銷這位成員嗎？對方的登入會立即失效。')) return; const r = await authCall('POST', '/auth/members/remove', { userId: id }); showToast(r.status === 200 ? '已撤銷成員' : '無法撤銷（至少要保留一位管理者）'); await refreshAuth(); }
+const ROLE_LABEL = { owner: '管理者', caregiver: '照顧者', family: '家屬' };
+function renderAuthCard() {
+  const lb = document.getElementById('fg-line-btn'); if (lb) lb.style.display = (authState.enabled && !authState.user) ? 'block' : 'none';
+  const box = document.getElementById('auth-card'); if (!box) return;
+  if (!authState.enabled) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  const btn = 'padding:10px;border-radius:11px;border:none;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);';
+  let h = '<div style="font-size:15px;font-weight:800;color:var(--g700);">🪪 個人登入（LINE）</div>';
+  if (!authState.user) {
+    h += '<div style="font-size:12px;color:var(--g500);margin-top:2px;line-height:1.6;">用自己的 LINE 帳號登入，系統會記得你是誰、是什麼角色，管理者可以隨時調整或撤銷。緊急求助（SOS／119）不需要登入。</div>'
+      + '<button onclick="startLineLogin()" style="' + btn + 'margin-top:10px;width:100%;background:#06C755;color:white;">使用 LINE 登入</button>';
+  } else {
+    h += '<div style="font-size:13px;color:var(--g700);margin-top:6px;">已登入：<b>' + esc(authState.user.name || '（未提供名稱）') + '</b>'
+      + (authState.household ? '｜' + esc(authState.household.name || '家庭') + '｜角色：<b>' + esc(ROLE_LABEL[authState.household.role] || authState.household.role) + '</b>' : '') + '</div>';
+    if (!authState.household) {
+      h += '<div style="font-size:12px;color:var(--g500);margin-top:6px;line-height:1.6;">輸入家人提供的家庭密語，加入同一個家庭（只需要一次）。</div>'
+        + '<input class="ff-input" id="join-token-input" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="家庭密語" style="margin-top:8px;">'
+        + '<select id="join-role-select" class="ff-input" style="margin-top:8px;"><option value="caregiver">我是照顧者（可記錄與設定）</option><option value="family">我是家屬（可查看與記錄）</option></select>'
+        + '<button onclick="joinHousehold(false)" style="' + btn + 'margin-top:8px;width:100%;background:var(--blue-m);color:white;">加入家庭</button>';
+    } else if (authState.members) {
+      h += '<div style="font-size:12px;color:var(--g500);margin-top:10px;font-weight:700;">家庭成員（只有管理者看得到）</div>';
+      authState.members.forEach(m => {
+        const mine = authState.user && m.id === authState.user.id;
+        h += '<div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;"><span style="flex:1;">' + esc(m.name || '（未提供名稱）') + (mine ? '（你）' : '') + '</span>'
+          + '<select onchange="setMemberRole(' + escJs(m.id) + ',this.value)" style="font-size:12px;padding:4px;border-radius:8px;border:1px solid var(--g200);">'
+          + ['owner', 'caregiver', 'family'].map(r => '<option value="' + r + '"' + (m.role === r ? ' selected' : '') + '>' + ROLE_LABEL[r] + '</option>').join('') + '</select>'
+          + (mine ? '' : '<button onclick="removeMemberUi(' + escJs(m.id) + ')" style="font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid #FEB2B2;color:#C53030;background:white;cursor:pointer;">撤銷</button>') + '</div>';
+      });
+    }
+    h += '<button onclick="lineLogout()" style="' + btn + 'margin-top:10px;width:100%;background:white;color:var(--g700);border:2px solid var(--g200);">登出</button>';
+  }
+  box.innerHTML = h;
 }
 
 // 把使用者輸入放進 innerHTML 前先跳脫，避免被注入程式碼
@@ -3216,7 +3338,7 @@ async function contactNowSilence() {
   const db = dbLoad();
   const all = [...(db.sos_logs||[]),...(db.med_logs||[]),...(db.stress_logs||[]),...(db.bp_logs||[])].map(l => new Date(l._ts));
   const last = all.length ? new Date(Math.max(...all)) : null;
-  if (!getAppToken()) { showToast(t('token_need_toast')); return; }
+  if (!hasAuth()) { showToast(t('token_need_toast')); return; }
   try {
     const r = await apiFetch('/silence-contact', {
       method: 'POST',
@@ -3290,7 +3412,7 @@ function updateServerBadge(online) {
       badge.textContent = '🟢 伺服器連線中';
       badge.style.background = 'rgba(56,161,105,0.2)';
       badge.style.color = '#276749';
-    } else if (serverAuthFail || !getAppToken()) {
+    } else if (serverAuthFail || !hasAuth()) {
       badge.textContent = '🔑 請設定家庭密語';
       badge.style.background = 'rgba(214,158,46,0.2)';
       badge.style.color = '#975A16';
@@ -3320,7 +3442,7 @@ function enqueuePending(endpoint, data) {
 }
 let flushing = false;
 async function flushPending(force) {
-  if (flushing || FAMILY_MODE || !getAppToken()) return;
+  if (flushing || FAMILY_MODE || !hasAuth()) return;
   let list = loadPending();
   if (!list.length) return;
   flushing = true;
@@ -3350,7 +3472,7 @@ setInterval(() => flushPending(false), 3000);
 window.addEventListener('online', () => flushPending(true));
 
 async function postToServer(endpoint, data) {
-  if (!getAppToken()) {
+  if (!hasAuth()) {
     // 沒設密語就送不出去；SOS 每次都提醒，其他只提醒一次
     if (!tokenWarned || endpoint === '/sos') {
       tokenWarned = true;
@@ -8161,7 +8283,7 @@ const FAMILY_POLL_MS = 10000;   // 家屬端每 10 秒向伺服器更新一次
 let familyBusy = false;
 // 手機切回前景、網路恢復時立刻更新（背景分頁的計時器常被瀏覽器暫停）
 ['visibilitychange','focus','online'].forEach(ev => window.addEventListener(ev, () => {
-  if (FAMILY_MODE && getAppToken() && !document.hidden) refreshFamily(false);
+  if (FAMILY_MODE && hasAuth() && !document.hidden) refreshFamily(false);
 }));
 
 function familyLinkUrl() { return location.origin + location.pathname + '?role=family'; }
@@ -8187,13 +8309,14 @@ function startFamilyMode() {
   const sw = document.getElementById('fv-switch-btn'); if (sw) sw.style.display = 'none';
   const lo = document.getElementById('fv-logout-btn'); if (lo) lo.style.display = 'inline-block';
   const ed = document.getElementById('fv-respite-edit'); if (ed) ed.style.display = 'none';
-  if (!getAppToken()) { showFamilyGate(''); return; }
+  if (!hasAuth()) { showFamilyGate(''); return; }
   refreshFamily(true);
   familyTimer = setInterval(() => refreshFamily(false), FAMILY_POLL_MS);
 }
 function familyLogout() {
   if (!confirm('登出後需要重新輸入家庭密語才能查看，確定登出嗎？')) return;
   try { localStorage.removeItem(TOKEN_KEY); } catch(e) {}
+  if (getSession()) { authCall('POST', '/auth/logout', {}); setSession(''); authState.user = null; authState.household = null; }
   if (familyTimer) { clearInterval(familyTimer); familyTimer = null; }
   serverOnline = false; serverAuthFail = false; window.userProfile = null;
   const ov = document.getElementById('family-view-overlay'); if (ov) ov.style.display = 'none';
@@ -8207,6 +8330,12 @@ async function familyGateSubmit() {
   const inp = document.getElementById('fg-token');
   const v = ((inp && inp.value) || '').trim();
   if (!v) { showFamilyGate('請輸入家庭密語'); return; }
+  if (getSession() && !authState.household) {   // 已用 LINE 登入但還沒加入家庭：用密語加入（家屬角色）
+    showFamilyGate('加入中…');
+    if (await joinHousehold(true)) { await refreshFamily(true); if (!familyTimer && !serverAuthFail && serverOnline) familyTimer = setInterval(() => refreshFamily(false), FAMILY_POLL_MS); }
+    else showFamilyGate('家庭密語不正確');
+    return;
+  }
   try { localStorage.setItem(TOKEN_KEY, v); } catch(e) { showFamilyGate('無法儲存，請關閉無痕模式後再試'); return; }
   inp.value = '';
   showFamilyGate('連線中…');
@@ -8506,7 +8635,7 @@ function refreshTokenStatus() {
   const el = document.getElementById('app-token-status');
   if (!el) return;
   let key = 'token_status_none', color = 'var(--g500)';
-  if (getAppToken()) {
+  if (hasAuth()) {
     if (serverOnline)        { key = 'token_status_ok';      color = 'var(--green)'; }
     else if (serverAuthFail) { key = 'token_status_wrong';   color = '#C53030'; }
     else                     { key = 'token_status_offline'; color = '#975A16'; }
@@ -8676,7 +8805,7 @@ async function shareReportLine() {
     if (navigator.share) { try { await navigator.share({ title: T.title, text: lines.join('\n') }); } catch(e) {} }
     return;
   }
-  if (!getAppToken()) { showToast(t('token_need_toast')); return; }
+  if (!hasAuth()) { showToast(t('token_need_toast')); return; }
   showToast('📲 ' + t('sending'));
   try {
     const r = await apiFetch('/send-journal', {
