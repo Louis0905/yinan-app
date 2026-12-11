@@ -2297,6 +2297,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (careProfiles.length > 0) {
     renderProfilesList();
     document.getElementById('profiles-screen').style.display = 'flex';
+    let auto = false; try { auto = sessionStorage.getItem('yinan_auto_select') === '1'; sessionStorage.removeItem('yinan_auto_select'); } catch(e) {}
+    if (auto && careProfiles.length === 1) selectProfile(0);   // 剛從伺服器還原：直接進入
   }
   // 若無照護對象直接顯示問卷
 });
@@ -3254,9 +3256,41 @@ async function handleLineCallback() {
     setSession(r.body.session);
     if (back && !FAMILY_MODE) { location.replace(clean); return; }
     showToast('已用 LINE 登入：' + (r.body.user.name || ''));
+    loginOverlayOpen = true;
   } else showToast('LINE 登入失敗，請再試一次');
   await refreshAuth();
   if (FAMILY_MODE && familyGateIsOpen()) refreshFamily(true);
+}
+// ── 登入完成畫面：LINE 授權導回（尤其是 iOS 跳到 Safari）時，不需要任何長輩資料就能加入家庭、產生轉移碼 ──
+let loginOverlayOpen = false;
+async function joinFromOverlay() {
+  const inp = document.getElementById('ov-join-token'), sel = document.getElementById('ov-join-role');
+  const v = ((inp && inp.value) || '').trim(); if (!v) { showToast('請輸入家庭密語'); return; }
+  const r = await authCall('POST', '/auth/join', { token: v, role: (sel && sel.value) || 'caregiver' });
+  showToast(r.status === 200 ? '已加入家庭' : r.status === 401 ? '家庭密語不正確' : r.status === 409 ? '你已經加入另一個家庭' : '加入失敗，請稍後再試');
+  await refreshAuth();
+}
+function closeLoginOverlay() { loginOverlayOpen = false; renderLoginOverlay(); }
+function renderLoginOverlay() {
+  let ov = document.getElementById('login-overlay');
+  if (!loginOverlayOpen || !authState.user) { if (ov) ov.remove(); return; }
+  if (!ov) { ov = document.createElement('div'); ov.id = 'login-overlay'; ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:linear-gradient(160deg,#1a365d,#2b6cb0 60%,#4299e1);overflow:auto;padding:36px 24px;box-sizing:border-box;font-family:var(--font);'; document.body.appendChild(ov); }
+  const b = 'width:100%;padding:14px;border-radius:14px;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);margin-top:10px;';
+  let h = '<div style="max-width:420px;margin:0 auto;color:white;"><div style="font-size:40px;text-align:center;">✅</div>'
+    + '<div style="font-size:22px;font-weight:900;text-align:center;margin-top:6px;">LINE 登入成功</div>'
+    + '<div style="text-align:center;margin:6px 0 18px;opacity:.9;">' + esc(authState.user.name || '') + (authState.household ? '｜' + esc(authState.household.name || '家庭') + '｜' + esc(ROLE_LABEL[authState.household.role] || '') : '') + '</div>';
+  if (!authState.household) {
+    h += '<div style="font-size:13px;line-height:1.7;opacity:.9;">請輸入家人提供的家庭密語，加入同一個家庭（只需要一次）。</div>'
+      + '<input class="ff-input" id="ov-join-token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="家庭密語" style="width:100%;box-sizing:border-box;margin-top:10px;">'
+      + '<select id="ov-join-role" class="ff-input" style="width:100%;box-sizing:border-box;margin-top:8px;"><option value="caregiver">我是照顧者（可記錄與設定）</option><option value="family">我是家屬（可查看與記錄）</option></select>'
+      + '<button onclick="joinFromOverlay()" style="' + b + 'background:white;color:#2b6cb0;">加入家庭</button>';
+  } else {
+    h += '<div style="background:rgba(255,255,255,.14);border-radius:14px;padding:14px;margin-top:6px;font-size:13px;line-height:1.7;">如果你平常用的是<b>主畫面上的銀安 App</b>：按下面的按鈕產生轉移碼，再到主畫面 App →設定→個人登入輸入。</div>'
+      + '<button onclick="showTransferCode(\'ov-transfer-box\')" style="' + b + 'background:#06C755;color:white;">產生轉移碼</button>'
+      + '<div id="ov-transfer-box" style="margin-top:12px;text-align:center;line-height:1.8;"></div>';
+  }
+  h += '<button onclick="closeLoginOverlay()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);">直接在瀏覽器使用</button></div>';
+  ov.innerHTML = h;
 }
 function familyGateIsOpen() { const g = document.getElementById('family-gate'); return !!g && g.style.display !== 'none'; }
 async function joinHousehold(fromGate) {
@@ -3270,11 +3304,11 @@ async function joinHousehold(fromGate) {
   showToast(r.status === 401 ? '家庭密語不正確' : r.status === 409 ? '你已經加入另一個家庭' : '加入失敗，請稍後再試');
   return false;
 }
-async function showTransferCode() {
+async function showTransferCode(boxId) {
   const r = await authCall('POST', '/auth/transfer', {});
-  const el = document.getElementById('transfer-box'); if (!el) return;
+  const el = document.getElementById(boxId || 'transfer-box'); if (!el) return;
   if (r.status !== 200) { el.textContent = '產生失敗，請稍後再試'; return; }
-  el.innerHTML = '轉移碼：<b style="font-size:22px;letter-spacing:3px;">' + esc(r.body.code) + '</b><br><span style="font-size:12px;color:var(--g500);">2 分鐘內有效、只能用一次。到主畫面的銀安 App →設定→個人登入，輸入這組代碼。</span>';
+  el.innerHTML = '轉移碼：<b style="font-size:22px;letter-spacing:3px;">' + esc(r.body.code) + '</b><br><span style="font-size:12px;opacity:.8;">2 分鐘內有效、只能用一次。到主畫面的銀安 App →設定→個人登入，輸入這組代碼。</span>';
 }
 async function redeemTransferCode() {
   const inp = document.getElementById('transfer-input'); const v = ((inp && inp.value) || '').trim();
@@ -3329,6 +3363,8 @@ function renderAuthCard() {
   }
   box.innerHTML = h;
 }
+const _renderAuthCard = renderAuthCard;
+renderAuthCard = function () { _renderAuthCard(); renderLoginOverlay(); };
 
 // 把使用者輸入放進 innerHTML 前先跳脫，避免被注入程式碼
 function esc(v) {
@@ -3394,6 +3430,16 @@ async function checkServer() {
       let localProfile = dbLoad().profile || window.userProfile || null;
       if (!localProfile) {
         try { const ps = JSON.parse(localStorage.getItem('yinan_profiles') || '[]'); localProfile = ps.length === 1 ? ps[0] : null; } catch(e) {}
+      }
+      // 新裝置／另一個瀏覽器空空的，但伺服器上這個家庭已經有照護對象 → 直接還原，不用再做一次評估問卷
+      if (!FAMILY_MODE && sd && sd.profile && sd.profile.name && careProfiles.length === 0 && !(asmntAnswers && asmntAnswers.name)) {
+        try {
+          const pr = Object.assign({}, sd.profile); delete pr.event; delete pr._ts;
+          careProfiles = [pr]; saveCareProfiles();
+          if (Array.isArray(json.contacts) && json.contacts.length) localStorage.setItem('yinan_contacts_0', JSON.stringify(json.contacts));
+          sessionStorage.setItem('yinan_auto_select', '1');
+          location.reload(); return;
+        } catch(e) {}
       }
       const localMeds = dbLoad().meds;   // 用藥清單：伺服器上沒有時，保留本機的並補傳
       const serverMeds = JSON.stringify((sd && Array.isArray(sd.meds)) ? sd.meds : []);
