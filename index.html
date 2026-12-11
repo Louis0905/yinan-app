@@ -5533,7 +5533,7 @@ async function generateJournal() {
       if (familyBtn) familyBtn.style.display = 'none';
       // 檢查接班人是否有 LINE
       const toName = document.getElementById('handover-to')?.value.trim();
-      const hasContact = toName && emergencyContacts.find(c => c.userId && (c.name.includes(toName) || toName.includes(c.name)));
+      const hasContact = toName && findHandoverContact(toName, true);
       if (handoverBtn) handoverBtn.style.display = hasContact ? 'flex' : 'none';
       if (!hasContact && toName) showToast(t('no_line_saved_toast').replace('{name}', toName));
     } else {
@@ -5582,6 +5582,13 @@ function sendJournalLINE() {
   }).catch(e => { if (!e || e.message !== 'auth') showToast(t('connection_fail_toast')); });
 }
 
+// 交接班對象：姓名必須與聯絡人完全相同（忽略前後空白與大小寫），不做模糊比對，避免傳給錯的人
+function findHandoverContact(toName, needLine) {
+  const n = String(toName || '').trim().toLowerCase();
+  if (!n) return null;
+  const hits = emergencyContacts.filter(c => c && c.name && String(c.name).trim().toLowerCase() === n && (!needLine || c.userId));
+  return hits.length === 1 ? hits[0] : null;
+}
 function sendJournalHandover() {
   // 同樣傳中文版給接班人（跟 sendJournalLINE 邏輯一致）
   const report = currentReportZh || document.getElementById('journal-report-text').textContent;
@@ -5589,7 +5596,7 @@ function sendJournalHandover() {
   const toName = document.getElementById('handover-to')?.value.trim();
   if (!toName) { showToast(t('fill_handover_name_toast')); return; }
   // 找對應的聯絡人
-  const contact = emergencyContacts.find(c => c.name.includes(toName) || toName.includes(c.name));
+  const contact = findHandoverContact(toName, false);
   if (!contact?.userId) { showToast(t('no_line_confirm_toast').replace('{name}', toName)); return; }
   showToast('📲 ' + t('sending_handover_toast'));
   apiFetch('/send-journal', {
