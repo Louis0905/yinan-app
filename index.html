@@ -5577,7 +5577,7 @@ function sendJournalLINE() {
     body: JSON.stringify({ report, contacts, profileName: window.userProfile?.name }),
     signal: AbortSignal.timeout(10000)
   }).then(r => { if (r.status === 401 || r.status === 403 || r.status === 503) { showToast(t('token_need_toast')); throw new Error('auth'); } return r.json(); }).then(data => {
-    if (data.ok) showToast(`✅ ${t('journal_sent_family_toast')} ${contacts.length} ${t('contact_unit')}`);
+    if (data.ok && data.sent > 0) showToast(`✅ ${t('journal_sent_family_toast')} ${data.sent}/${contacts.length} ${t('contact_unit')}`);
     else showToast(t('send_fail_toast'));
   }).catch(e => { if (!e || e.message !== 'auth') showToast(t('connection_fail_toast')); });
 }
@@ -5605,7 +5605,7 @@ function sendJournalHandover() {
     body: JSON.stringify({ report, contacts: [contact], profileName: window.userProfile?.name }),
     signal: AbortSignal.timeout(10000)
   }).then(r => { if (r.status === 401 || r.status === 403 || r.status === 503) { showToast(t('token_need_toast')); throw new Error('auth'); } return r.json(); }).then(data => {
-    if (data.ok) showToast(`✅ ${t('journal_sent_handover_toast')} ${toName}`);
+    if (data.ok && data.sent > 0) showToast(`✅ ${t('journal_sent_handover_toast')} ${toName}`);
     else showToast(t('send_fail_toast'));
   }).catch(e => { if (!e || e.message !== 'auth') showToast(t('connection_fail_toast')); });
 }
@@ -6361,7 +6361,7 @@ const LANGS = {
     alert_label_bp_crisis: '🚨 血壓危象', alert_label_bp_high: '⚠️ 血壓偏高',
     alert_label_hr_high: '💗 心跳偏快', alert_label_hr_low: '🔵 心跳偏慢',
     alert_label_stress_red: '🧠 壓力偏高', alert_label_med_missed: '💊 未服藥警示', alert_label_silence: '⏰ 異常沉默',
-    notified_word: '已通知', not_notified_word: '未通知',
+    notified_word: '已送出通知', not_notified_word: '尚未送出',
     seek_immediate_care: '請立即就醫！', suggest_prompt_care: '建議盡快就醫', suggest_discuss_doctor: '建議與醫師討論',
     hr_fast_alert: '💗 心跳偏快（{hr} bpm）', hr_slow_alert: '🔵 心跳偏慢（{hr} bpm）',
     getting_location: '取得中…', confirm_question: '確認?',
@@ -6615,7 +6615,7 @@ const LANGS = {
     alert_label_bp_crisis: '🚨 血压危象', alert_label_bp_high: '⚠️ 血压偏高',
     alert_label_hr_high: '💗 心跳偏快', alert_label_hr_low: '🔵 心跳偏慢',
     alert_label_stress_red: '🧠 压力偏高', alert_label_med_missed: '💊 未服药警示', alert_label_silence: '⏰ 异常沉默',
-    notified_word: '已通知', not_notified_word: '未通知',
+    notified_word: '已送出通知', not_notified_word: '尚未送出',
     seek_immediate_care: '请立即就医！', suggest_prompt_care: '建议尽快就医', suggest_discuss_doctor: '建议与医师讨论',
     hr_fast_alert: '💗 心跳偏快（{hr} bpm）', hr_slow_alert: '🔵 心跳偏慢（{hr} bpm）',
     getting_location: '获取中…', confirm_question: '确认?',
@@ -7340,7 +7340,7 @@ const LANGS = {
     alert_label_bp_crisis: '🚨 Krisis Tekanan Darah', alert_label_bp_high: '⚠️ Tekanan Darah Tinggi',
     alert_label_hr_high: '💗 Detak Jantung Cepat', alert_label_hr_low: '🔵 Detak Jantung Lambat',
     alert_label_stress_red: '🧠 Stres Tinggi', alert_label_med_missed: '💊 Peringatan Obat Terlewat', alert_label_silence: '⏰ Tidak Aktif',
-    notified_word: 'Sudah diberitahu', not_notified_word: 'Belum diberitahu',
+    notified_word: 'Permintaan notifikasi terkirim', not_notified_word: 'Belum terkirim',
     seek_immediate_care: 'Segera ke dokter!', suggest_prompt_care: 'Disarankan segera ke dokter', suggest_discuss_doctor: 'Disarankan berdiskusi dengan dokter',
     hr_fast_alert: '💗 Detak jantung cepat（{hr} bpm）', hr_slow_alert: '🔵 Detak jantung lambat（{hr} bpm）',
     getting_location: 'Mengambil lokasi…', confirm_question: 'Yakin?',
@@ -7742,7 +7742,7 @@ const LANGS = {
     alert_label_bp_crisis: '🚨 Nguy cơ huyết áp', alert_label_bp_high: '⚠️ Huyết áp cao',
     alert_label_hr_high: '💗 Nhịp tim nhanh', alert_label_hr_low: '🔵 Nhịp tim chậm',
     alert_label_stress_red: '🧠 Căng thẳng cao', alert_label_med_missed: '💊 Cảnh báo bỏ lỡ thuốc', alert_label_silence: '⏰ Im lặng bất thường',
-    notified_word: 'Đã thông báo', not_notified_word: 'Chưa thông báo',
+    notified_word: 'Đã gửi yêu cầu thông báo', not_notified_word: 'Chưa gửi',
     seek_immediate_care: 'Hãy đi khám ngay!', suggest_prompt_care: 'Nên đi khám sớm', suggest_discuss_doctor: 'Nên trao đổi với bác sĩ',
     hr_fast_alert: '💗 Nhịp tim nhanh（{hr} bpm）', hr_slow_alert: '🔵 Nhịp tim chậm（{hr} bpm）',
     getting_location: 'Đang lấy vị trí…', confirm_question: 'Xác nhận?',
@@ -7981,7 +7981,7 @@ const LANGS = {
     alert_label_bp_crisis: '🚨 BP Crisis', alert_label_bp_high: '⚠️ Mataas na BP',
     alert_label_hr_high: '💗 Mabilis na Tibok ng Puso', alert_label_hr_low: '🔵 Mabagal na Tibok ng Puso',
     alert_label_stress_red: '🧠 Mataas na Stress', alert_label_med_missed: '💊 Alerto sa Nakaligtaang Gamot', alert_label_silence: '⏰ Kawalan ng Aktibidad',
-    notified_word: 'Naabisuhan na', not_notified_word: 'Hindi pa naaabisuhan',
+    notified_word: 'Naipadala ang abiso', not_notified_word: 'Hindi pa naipadala',
     seek_immediate_care: 'Magpatingin agad!', suggest_prompt_care: 'Iminumungkahi ang agarang konsulta', suggest_discuss_doctor: 'Iminumungkahi na kausapin ang doktor',
     hr_fast_alert: '💗 Mabilis na tibok ng puso（{hr} bpm）', hr_slow_alert: '🔵 Mabagal na tibok ng puso（{hr} bpm）',
     getting_location: 'Kinukuha…', confirm_question: 'Kumpirmahin?',
