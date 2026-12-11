@@ -890,6 +890,7 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
     <div style="background:linear-gradient(135deg,#2b6cb0,#3182CE);padding:16px 24px 20px;">
       <div style="font-size:22px;font-weight:900;color:white;margin-bottom:4px;" data-i18n="profiles_header">👥 照護對象</div>
       <div style="font-size:13px;color:rgba(255,255,255,0.8);margin-bottom:14px;" data-i18n="profile_sub">選擇或新增照護對象</div>
+      <button id="profiles-login-link" onclick="openAccountPanel()" style="display:none;margin-bottom:10px;padding:7px 14px;border-radius:12px;border:none;background:#06C755;color:white;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);">🪪 LINE 登入／轉移碼</button>
       <!-- 語言切換：一開始（尚未選擇/新增照護對象前）就能切換語言 -->
       <div style="display:flex;flex-wrap:wrap;gap:6px;">
         <button onclick="setLang('zh-TW')" style="padding:4px 10px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font);border:none;background:rgba(255,255,255,0.22);color:white;">🇹🇼 繁中</button>
@@ -940,6 +941,7 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
 
       <!-- Step 0: Welcome -->
       <div class="asmnt-step active" id="step-0">
+        <button id="asmnt-login-link" onclick="openAccountPanel()" style="display:none;position:absolute;top:10px;right:14px;padding:8px 14px;border-radius:14px;border:2px solid #06C755;background:white;color:#06C755;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">已有帳號？登入</button>
         <div class="asmnt-welcome-icon">🏥</div>
         <div class="asmnt-welcome-title" id="welcome-title-el">歡迎使用<br>銀安APP</div>
         <div class="asmnt-welcome-sub" id="welcome-sub-el">
@@ -3226,16 +3228,22 @@ async function verifySession() {   // 後端回 401 時，確認登入憑證是�
   finally { verifying = false; }
 }
 async function refreshAuth() {
+  // 網路不穩時（逾時或離線）沿用上次成功的結果，避免把已登入的人誤判成未登入而跳出登入畫面
+  const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e) { return null; } };
+  const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch(e) {} };
   const c = await authCall('GET', '/auth/config');
-  authState.enabled = !!(c.body && c.body.loginEnabled); authState.requireLogin = !!(c.body && c.body.requireLogin);
+  if (c.status === 200) { authState.enabled = !!c.body.loginEnabled; authState.requireLogin = !!c.body.requireLogin; lsSet('yinan_auth_cfg', { e: authState.enabled, r: authState.requireLogin }); }
+  else { const k = lsGet('yinan_auth_cfg'); authState.enabled = !!(k && k.e); authState.requireLogin = !!(k && k.r); }
   if (getSession()) {
     const m = await authCall('GET', '/auth/me');
-    if (m.status === 200) { authState.user = m.body.user; authState.household = m.body.household; }
-    else if (m.status === 401) { setSession(''); authState.user = null; authState.household = null; }
-  } else { authState.user = null; authState.household = null; }
+    if (m.status === 200) { authState.user = m.body.user; authState.household = m.body.household; lsSet('yinan_auth_me', { u: m.body.user, h: m.body.household }); }
+    else if (m.status === 401) { setSession(''); authState.user = null; authState.household = null; lsSet('yinan_auth_me', null); }
+    else { const k = lsGet('yinan_auth_me'); if (k) { authState.user = k.u; authState.household = k.h; } }
+  } else { authState.user = null; authState.household = null; lsSet('yinan_auth_me', null); }
   authState.members = null;
-  if (authState.household && authState.household.role === 'owner') { const l = await authCall('GET', '/auth/members'); if (l.status === 200) authState.members = l.body.members; }
+  if (authState.household && authState.household.role === 'owner' && authState.user) { const l = await authCall('GET', '/auth/members'); if (l.status === 200) authState.members = l.body.members; }
   renderAuthCard();
+  if (authState.household && !FAMILY_MODE && careProfiles.length === 0) checkServer();   // 空的新裝置：連上家庭後自動還原照護對象
 }
 async function startLineLogin() {
   const r = await authCall('POST', '/auth/line/start', {});
@@ -3270,26 +3278,52 @@ async function joinFromOverlay() {
   showToast(r.status === 200 ? '已加入家庭' : r.status === 401 ? '家庭密語不正確' : r.status === 409 ? '你已經加入另一個家庭' : '加入失敗，請稍後再試');
   await refreshAuth();
 }
+// 強制登入模式（後端 REQUIRE_LOGIN=1）：未登入或尚未加入家庭時，登入畫面不能略過；緊急求助仍可撥 119
+function loginForced() { return !!authState.requireLogin && authState.enabled && !(authState.user && authState.household); }
+function openAccountPanel() { loginOverlayOpen = true; renderLoginOverlay(); }
 function closeLoginOverlay() { loginOverlayOpen = false; renderLoginOverlay(); }
+async function redeemFromOverlay() {
+  const inp = document.getElementById('ov-transfer-input'); const v = ((inp && inp.value) || '').trim();
+  if (!v) { showToast('請輸入轉移碼'); return; }
+  const r = await authCall('POST', '/auth/transfer/redeem', { code: v });
+  if (r.status === 200 && r.body.session) { setSession(r.body.session); showToast('登入完成'); await refreshAuth(); }
+  else showToast(r.body && r.body.message === 'expired' ? '轉移碼已過期，請回瀏覽器重新產生' : '轉移碼不正確，或已經用過（每組只能用一次）');
+}
 function renderLoginOverlay() {
   let ov = document.getElementById('login-overlay');
-  if (!loginOverlayOpen || !authState.user) { if (ov) ov.remove(); return; }
+  if (!loginOverlayOpen && loginForced()) loginOverlayOpen = true;
+  if (!loginOverlayOpen) { if (ov) ov.remove(); return; }
+  const forced = loginForced();
+  const sos = '<a href="tel:119" style="display:block;margin-top:22px;text-align:center;color:#FED7D7;font-weight:800;font-size:15px;text-decoration:none;">🚨 緊急求助：撥打 119（不需登入）</a>';
   if (!ov) { ov = document.createElement('div'); ov.id = 'login-overlay'; ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:linear-gradient(160deg,#1a365d,#2b6cb0 60%,#4299e1);overflow:auto;padding:36px 24px;box-sizing:border-box;font-family:var(--font);'; document.body.appendChild(ov); }
   const b = 'width:100%;padding:14px;border-radius:14px;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);margin-top:10px;';
+  if (!authState.user) {   // 還沒登入：新用戶不必先做評估問卷，從這裡直接登入
+    ov.innerHTML = '<div style="max-width:420px;margin:0 auto;color:white;"><div style="font-size:40px;text-align:center;">🪪</div>'
+      + '<div style="font-size:22px;font-weight:900;text-align:center;margin-top:6px;">登入銀安APP</div>'
+      + '<div style="font-size:13px;line-height:1.7;opacity:.9;text-align:center;margin:8px 0 18px;">家人已經建立過照護對象，或你想在這支手機接續使用？登入後會自動帶出資料，不用重做評估。</div>'
+      + '<button onclick="startLineLogin()" style="' + b + 'background:#06C755;color:white;">使用 LINE 登入</button>'
+      + '<div style="font-size:12px;line-height:1.7;opacity:.9;margin-top:18px;">已經在手機瀏覽器登入過？輸入轉移碼：</div>'
+      + '<div style="display:flex;gap:8px;margin-top:6px;"><input class="ff-input" id="ov-transfer-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="轉移碼（8 碼）" style="flex:1;margin:0;box-sizing:border-box;">'
+      + '<button onclick="redeemFromOverlay()" style="padding:0 18px;border-radius:12px;border:none;background:white;color:#2b6cb0;font-weight:900;cursor:pointer;font-family:var(--font);">確認</button></div>'
+      + (forced ? '' : '<button onclick="closeLoginOverlay()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);margin-top:24px;">返回</button>') + (forced ? sos : '') + '</div>';
+    return;
+  }
   let h = '<div style="max-width:420px;margin:0 auto;color:white;"><div style="font-size:40px;text-align:center;">✅</div>'
     + '<div style="font-size:22px;font-weight:900;text-align:center;margin-top:6px;">LINE 登入成功</div>'
     + '<div style="text-align:center;margin:6px 0 18px;opacity:.9;">' + esc(authState.user.name || '') + (authState.household ? '｜' + esc(authState.household.name || '家庭') + '｜' + esc(ROLE_LABEL[authState.household.role] || '') : '') + '</div>';
   if (!authState.household) {
     h += '<div style="font-size:13px;line-height:1.7;opacity:.9;">請輸入家人提供的家庭密語，加入同一個家庭（只需要一次）。</div>'
       + '<input class="ff-input" id="ov-join-token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="家庭密語" style="width:100%;box-sizing:border-box;margin-top:10px;">'
-      + '<select id="ov-join-role" class="ff-input" style="width:100%;box-sizing:border-box;margin-top:8px;"><option value="caregiver">我是照顧者（可記錄與設定）</option><option value="family">我是家屬（可查看與記錄）</option></select>'
+      + '<select id="ov-join-role" class="ff-input" style="width:100%;box-sizing:border-box;margin-top:8px;"><option value="caregiver"' + (FAMILY_MODE ? '' : ' selected') + '>我是照顧者（可記錄與設定）</option><option value="family"' + (FAMILY_MODE ? ' selected' : '') + '>我是家屬（可查看與記錄）</option></select>'
       + '<button onclick="joinFromOverlay()" style="' + b + 'background:white;color:#2b6cb0;">加入家庭</button>';
   } else {
     h += '<div style="background:rgba(255,255,255,.14);border-radius:14px;padding:14px;margin-top:6px;font-size:13px;line-height:1.7;">如果你平常用的是<b>主畫面上的銀安 App</b>：按下面的按鈕產生轉移碼，再到主畫面 App →設定→個人登入輸入。</div>'
       + '<button onclick="showTransferCode(\'ov-transfer-box\')" style="' + b + 'background:#06C755;color:white;">產生轉移碼</button>'
       + '<div id="ov-transfer-box" style="margin-top:12px;text-align:center;line-height:1.8;"></div>';
   }
-  h += '<button onclick="closeLoginOverlay()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);">直接在瀏覽器使用</button></div>';
+  if (!forced) h += '<button onclick="closeLoginOverlay()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);">' + (authState.household ? '進入銀安APP' : '直接在瀏覽器使用') + '</button>';
+  if (forced) h += sos;
+  h += '</div>';
   ov.innerHTML = h;
 }
 function familyGateIsOpen() { const g = document.getElementById('family-gate'); return !!g && g.style.display !== 'none'; }
@@ -3308,14 +3342,14 @@ async function showTransferCode(boxId) {
   const r = await authCall('POST', '/auth/transfer', {});
   const el = document.getElementById(boxId || 'transfer-box'); if (!el) return;
   if (r.status !== 200) { el.textContent = '產生失敗，請稍後再試'; return; }
-  el.innerHTML = '轉移碼：<b style="font-size:22px;letter-spacing:3px;">' + esc(r.body.code) + '</b><br><span style="font-size:12px;opacity:.8;">2 分鐘內有效、只能用一次。到主畫面的銀安 App →設定→個人登入，輸入這組代碼。</span>';
+  el.innerHTML = '轉移碼：<b style="font-size:22px;letter-spacing:3px;">' + esc(r.body.code) + '</b><br><span style="font-size:12px;opacity:.8;">10 分鐘內有效、只能用一次。到主畫面的銀安 App →設定→個人登入，輸入這組代碼。</span>';
 }
 async function redeemTransferCode() {
   const inp = document.getElementById('transfer-input'); const v = ((inp && inp.value) || '').trim();
   if (!v) { showToast('請輸入轉移碼'); return; }
   const r = await authCall('POST', '/auth/transfer/redeem', { code: v });
   if (r.status === 200 && r.body.session) { setSession(r.body.session); showToast('登入完成'); await refreshAuth(); }
-  else showToast('轉移碼不正確或已過期');
+  else showToast(r.body && r.body.message === 'expired' ? '轉移碼已過期，請回瀏覽器重新產生' : '轉移碼不正確，或已經用過（每組只能用一次）');
 }
 async function lineLogout() {
   if (!confirm('登出後這支手機將不再以個人身分連線，確定登出嗎？')) return;
@@ -3328,6 +3362,7 @@ async function setMemberRole(id, role) { const r = await authCall('POST', '/auth
 async function removeMemberUi(id) { if (!confirm('確定要撤銷這位成員嗎？對方的登入會立即失效。')) return; const r = await authCall('POST', '/auth/members/remove', { userId: id }); showToast(r.status === 200 ? '已撤銷成員' : '無法撤銷（至少要保留一位管理者）'); await refreshAuth(); }
 const ROLE_LABEL = { owner: '管理者', caregiver: '照顧者', family: '家屬' };
 function renderAuthCard() {
+  ['asmnt-login-link', 'profiles-login-link'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = authState.enabled ? (id === 'asmnt-login-link' ? 'block' : 'inline-block') : 'none'; });
   const lb = document.getElementById('fg-line-btn'); if (lb) lb.style.display = (authState.enabled && !authState.user) ? 'block' : 'none';
   const box = document.getElementById('auth-card'); if (!box) return;
   if (!authState.enabled) { box.style.display = 'none'; return; }
