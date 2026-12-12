@@ -3311,15 +3311,17 @@ async function resubscribe() {
   const p = (authState.plans || []).find(x => x.id === id); if (!p) return;
   if (!confirm('重新訂閱「' + p.name + '」NT$' + p.price + '／月？' + (authState.paymentMode === 'live' ? '' : '\n（示範：模擬訂閱）'))) return;
   const r = await authCall('POST', '/auth/household/plan', { plan: id, confirm: true });
-  showToast(r.status === 200 ? '已重新訂閱' : r.status === 409 ? '目前成員數超過這個方案的上限' : '訂閱失敗'); await refreshAuth();
+  showToast(r.status === 200 ? '已重新訂閱' : r.status === 409 ? '目前成員數超過這個方案的上限' : '訂閱失敗'); if (document.getElementById('members-overlay')) await openMembersPanel(); else await refreshAuth();
 }
-async function changePlanUi(id) {
+async function changePlanUi(id, el) {
   const p = (authState.plans || []).find(x => x.id === id); if (!p) return;
   if (authState.plan && authState.plan.id === id) return;
-  if (!confirm('變更為「' + p.name + '」NT$' + p.price + '／月？' + (authState.paymentMode === 'live' ? '' : '\n（示範：模擬訂閱）'))) { await refreshAuth(); return; }
+  const back = () => { if (el && authState.plan) el.value = authState.plan.id; };   // 取消或失敗：選單退回目前方案
+  if (!confirm('變更為「' + p.name + '」NT$' + p.price + '／月？' + (authState.paymentMode === 'live' ? '' : '\n（示範：模擬訂閱）'))) { back(); return; }
   const r = await authCall('POST', '/auth/household/plan', { plan: id, confirm: true });
   showToast(r.status === 200 ? '已變更方案' : r.status === 409 ? '目前成員數超過這個方案的上限，請先撤銷成員' : '變更失敗');
-  await refreshAuth();
+  if (r.status !== 200) back();
+  if (document.getElementById('members-overlay')) await openMembersPanel(); else await refreshAuth();
 }
 function entrySwitchHtml() {   // 家屬（管理者／僅查看）可以從這裡切到家屬介面；選擇會記在這支手機
   const hh = authState.household; if (!hh || FAMILY_MODE || !['owner', 'family'].includes(hh.role)) return '';
@@ -3338,7 +3340,7 @@ function manageHtml() {   // 管理者專用：方案、人數、邀請與家庭
   }
   let h = '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--g200);"><div style="font-size:13px;font-weight:800;color:var(--g700);">家庭方案與邀請</div>'
     + '<div style="font-size:12px;color:var(--g600);margin-top:4px;line-height:1.7;">' + (p ? '目前方案：<b>' + planLine(p) + '</b>' : '目前方案：未設定（人數不限）') + (authState.memberCount != null ? '｜成員 ' + authState.memberCount + (p && p.max != null ? '／' + p.max : '') + ' 人' : '') + '</div>';
-  if (p && (authState.plans || []).length) h += '<select onchange="changePlanUi(this.value)" style="margin-top:6px;font-size:12px;padding:6px;border-radius:8px;border:1px solid var(--g200);">' + authState.plans.map(x => '<option value="' + x.id + '"' + (x.id === p.id ? ' selected' : '') + '>' + esc(x.name) + ' NT$' + x.price + '／月（' + (x.max == null ? '不限人數' : '最多 ' + x.max + ' 人') + '）</option>').join('') + '</select>';
+  if (p && (authState.plans || []).length) h += '<select onchange="changePlanUi(this.value,this)" style="margin-top:6px;font-size:12px;padding:6px;border-radius:8px;border:1px solid var(--g200);">' + authState.plans.map(x => '<option value="' + x.id + '"' + (x.id === p.id ? ' selected' : '') + '>' + esc(x.name) + ' NT$' + x.price + '／月（' + (x.max == null ? '不限人數' : '最多 ' + x.max + ' 人') + '）</option>').join('') + '</select>';
   h += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">'
     + '<button onclick="shareInviteLine()" style="' + bs + 'border:none;background:#06C755;color:white;">用 LINE 分享邀請連結</button>'
     + '<button onclick="copyInviteLink()" style="' + bs + 'border:2px solid var(--blue-m);background:white;color:var(--blue-m);">複製邀請連結</button>'
@@ -9307,7 +9309,7 @@ async function shareReportLine() {
 function showToast(msg) {
   let t = document.getElementById('toast');
   if (!t) return;
-  if (document.getElementById('login-overlay')) {   // 登入／建立家庭畫面蓋在最上層：另外用最上層的提示，否則「已複製」會被蓋住看不到
+  if (document.getElementById('login-overlay') || document.getElementById('members-overlay')) {   // 登入／建立家庭畫面蓋在最上層：另外用最上層的提示，否則「已複製」會被蓋住看不到
     let o = document.getElementById('toast-top');
     if (!o) { o = document.createElement('div'); o.id = 'toast-top'; o.style.cssText = 'position:fixed;left:50%;bottom:48px;transform:translateX(-50%);z-index:100000;background:#1a202c;color:white;padding:11px 22px;border-radius:22px;font-size:14px;font-weight:700;max-width:calc(100% - 32px);width:max-content;text-align:center;line-height:1.5;box-shadow:0 4px 20px rgba(0,0,0,.4);pointer-events:none;transition:opacity .25s;opacity:0;font-family:var(--font);'; document.body.appendChild(o); }
     o.textContent = msg; o.style.opacity = '1'; clearTimeout(o._t); o._t = setTimeout(() => { o.style.opacity = '0'; }, 2500);
