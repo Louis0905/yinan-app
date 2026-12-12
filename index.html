@@ -790,6 +790,14 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
 .med-row.taken-state .med-tag{background:var(--green-l);color:var(--green);}
 .w-d.sel-day{border:2px solid var(--orange);background:#FFF7ED;}
 </style>
+<style>html.auth-gate body > *:not(#login-overlay){visibility:hidden!important}</style>
+<script>
+// 重新整理時先蓋住畫面，確認登入狀態後才顯示，避免「先看到下面的資料、過一下才跳出登入畫面」。
+// 上次確認過「不強制登入」，或這支手機已登入並加入家庭時不蓋；最多蓋 6 秒（伺服器連不上時放行）。
+(function(){try{var c=JSON.parse(localStorage.getItem('yinan_auth_cfg')||'null'),m=JSON.parse(localStorage.getItem('yinan_auth_me')||'null'),s=localStorage.getItem('yinan_session');
+if(c&&!c.r)return; if(c&&c.r&&s&&m&&m.h)return;
+document.documentElement.classList.add('auth-gate');setTimeout(function(){document.documentElement.classList.remove('auth-gate')},6000);}catch(e){}})();
+</script>
 </head>
 <body class="fs-medium">
 <div class="phone">
@@ -3246,6 +3254,7 @@ async function refreshAuth() {
   authState.members = null;
   if (authState.household && authState.household.role === 'owner' && authState.user) { const l = await authCall('GET', '/auth/members'); if (l.status === 200) authState.members = l.body.members; }
   renderAuthCard();
+  document.documentElement.classList.remove('auth-gate');   // 登入狀態確認完畢：顯示畫面（需要登入時，登入畫面已在最上層）
   if (authState.household && !FAMILY_MODE && careProfiles.length === 0) checkServer();   // 空的新裝置：連上家庭後自動還原照護對象
 }
 // 輪詢：iOS 主畫面 App 按下登入後，LINE 常在 Safari 完成授權。發起登入的這個畫面憑密鑰自動領取登入憑證，不必手動輸轉移碼
@@ -3322,10 +3331,11 @@ async function openMembersPanel() {
   list.forEach(m => {
     const mine = authState.user && m.id === authState.user.id;
     h += '<div style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:14px;"><span style="flex:1;">' + esc(m.name || '（未提供名稱）') + (mine ? '（你）' : '') + '</span>'
-      + '<select onchange="setMemberRole(' + escJs(m.id) + ',this.value).then(openMembersPanel)" style="font-size:12px;padding:5px;border-radius:8px;border:1px solid var(--g200);">'
-      + ['owner', 'caregiver', 'family'].map(r => '<option value="' + r + '"' + (m.role === r ? ' selected' : '') + '>' + ROLE_LABEL[r] + '</option>').join('') + '</select>'
+      + (mine ? '<span style="font-size:12px;color:var(--g500);">' + ROLE_LABEL[m.role] + '</span>' : '<select onchange="setMemberRole(' + escJs(m.id) + ',this.value).then(openMembersPanel)" style="font-size:12px;padding:5px;border-radius:8px;border:1px solid var(--g200);">'
+      + ['owner', 'caregiver', 'family'].map(r => '<option value="' + r + '"' + (m.role === r ? ' selected' : '') + '>' + ROLE_LABEL[r] + '</option>').join('') + '</select>')
       + (mine ? '' : '<button onclick="removeMemberUi(' + escJs(m.id) + ').then(openMembersPanel)" style="font-size:12px;padding:5px 9px;border-radius:8px;border:1px solid #FEB2B2;color:#C53030;background:white;cursor:pointer;">撤銷</button>') + '</div>';
   });
+  if (list.length) h += '<div style="font-size:11px;color:var(--g500);margin-top:10px;line-height:1.6;">想換管理者：先把對方設為「家屬（管理者）」，再請對方調整你的角色。自己的角色不能自己改，至少要保留一位管理者。</div>';
   h += '<button onclick="document.getElementById(\'members-overlay\').remove()" style="margin-top:16px;width:100%;padding:12px;border-radius:12px;border:none;background:var(--blue-m);color:white;font-weight:800;font-size:14px;cursor:pointer;font-family:var(--font);">關閉</button></div>';
   ov.innerHTML = h;
 }
@@ -3453,10 +3463,11 @@ function renderAuthCard() {
       authState.members.forEach(m => {
         const mine = authState.user && m.id === authState.user.id;
         h += '<div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;"><span style="flex:1;">' + esc(m.name || '（未提供名稱）') + (mine ? '（你）' : '') + '</span>'
-          + '<select onchange="setMemberRole(' + escJs(m.id) + ',this.value)" style="font-size:12px;padding:4px;border-radius:8px;border:1px solid var(--g200);">'
-          + ['owner', 'caregiver', 'family'].map(r => '<option value="' + r + '"' + (m.role === r ? ' selected' : '') + '>' + ROLE_LABEL[r] + '</option>').join('') + '</select>'
+          + (mine ? '<span style="font-size:12px;color:var(--g500);">' + ROLE_LABEL[m.role] + '</span>' : '<select onchange="setMemberRole(' + escJs(m.id) + ',this.value)" style="font-size:12px;padding:4px;border-radius:8px;border:1px solid var(--g200);">'
+          + ['owner', 'caregiver', 'family'].map(r => '<option value="' + r + '"' + (m.role === r ? ' selected' : '') + '>' + ROLE_LABEL[r] + '</option>').join('') + '</select>')
           + (mine ? '' : '<button onclick="removeMemberUi(' + escJs(m.id) + ')" style="font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid #FEB2B2;color:#C53030;background:white;cursor:pointer;">撤銷</button>') + '</div>';
       });
+      h += '<div style="font-size:11px;color:var(--g500);margin-top:8px;line-height:1.6;">想換管理者：先把對方設為「家屬（管理者）」，再請對方調整你的角色。自己的角色不能自己改，至少要保留一位管理者。</div>';
     }
     h += '<button onclick="showTransferCode()" style="' + btn + 'margin-top:10px;width:100%;background:white;color:var(--blue-m);border:2px solid var(--blue-m);">產生轉移碼（帶到主畫面 App）</button><div id="transfer-box" style="margin-top:8px;font-size:14px;color:var(--g700);line-height:1.6;"></div>';
     h += '<button onclick="lineLogout()" style="' + btn + 'margin-top:10px;width:100%;background:white;color:var(--g700);border:2px solid var(--g200);">登出</button>';
