@@ -1005,6 +1005,10 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
         <div class="asmnt-q" data-i18n="q_result">📋 初始建議設定</div>
         <div class="asmnt-q-sub" data-i18n="q_result_sub">系統已根據評估結果產出個人化照護建議，可隨時在設定中調整。</div>
         <div id="result-area"></div>
+        <div style="background:#FFF5F5;border:1px solid #FEB2B2;border-radius:12px;padding:10px 12px;margin:12px 0;font-size:12px;color:#C53030;line-height:1.5;display:flex;gap:6px;align-items:flex-start;">
+          <span style="flex-shrink:0;">⚠️</span>
+          <span data-i18n="add_profile_hint">新增照護對象後，記得到「設定」加入 LINE 好友、新增緊急聯絡人，才能收到 SOS 與異常警示通知</span>
+        </div>
         <button class="asmnt-enter-btn" onclick="showPrivacyBeforeEnter()" data-i18n="enter_app">✅ 進入銀安APP</button>
       </div>
 
@@ -3402,6 +3406,7 @@ function startFirstAssessment() {   // 建立家庭後先填初評；填完才�
   try { localStorage.setItem('yinan_need_entry', '1'); localStorage.removeItem('yinan_entry'); } catch(e) {}
   if (FAMILY_MODE) { location.href = location.pathname; return; }   // 在家屬入口建立的：先到銀安APP填初評
   finishCreated();
+  try { if (careProfiles.length === 0) addNewProfile(); } catch(e) {}   // 直接進入初評（先看到歡迎頁），不用再按「新增照護對象」
 }
 function maybeAskEntry() {   // 初評填完、進入APP時呼叫
   let need = false; try { need = localStorage.getItem('yinan_need_entry') === '1'; } catch(e) {}
