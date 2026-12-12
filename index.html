@@ -917,7 +917,7 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
     </div>
 
     <!-- 新增按鈕 -->
-    <div style="position:absolute;bottom:0;left:0;right:0;padding:16px 20px 28px;background:linear-gradient(to top,#f7f8fc 80%,transparent);">
+    <div id="profiles-add-bar" style="position:absolute;bottom:0;left:0;right:0;padding:16px 20px 28px;background:linear-gradient(to top,#f7f8fc 80%,transparent);">
       <!-- 引導提示：新增照護對象只是第一步，家屬通知還需要另外去「設定」加 LINE 好友、
            填緊急聯絡人，這兩件事不設定的話 SOS／異常警示都不會有人收到。放在新增按鈕正上方，
            讓使用者在按下去之前就先知道後面還有這一步，減少「設定完才發現沒收到通知」的狀況。 -->
@@ -2294,6 +2294,7 @@ let navStack = ['p-home'];
 
 // Init: push all off-screen right
 document.addEventListener('DOMContentLoaded', () => {
+  captureInvite();
   handleLineCallback().then(() => refreshAuth()).then(() => pollLineLogin()).catch(() => {});
   document.querySelectorAll('.page:not(.active)').forEach(p => p.style.transform = 'translateX(100%)');
   asmntUpdateFooter();
@@ -2331,6 +2332,7 @@ function navTo(id, hint) {
   if (curPage === 'p-sos') resetSOS();
   // Reset SOS contacts every time we enter SOS fresh
   if (id === 'p-sos') resetSOSContacts();
+  if (id === 'p-settings' && authState.user) refreshAuth();   // 打開設定頁就更新成員數與方案
   const prev = document.getElementById(curPage);
   const next = document.getElementById(id);
   const prevIdx = TAB_ORDER.indexOf(curPage);
@@ -3244,14 +3246,15 @@ async function refreshAuth() {
   const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e) { return null; } };
   const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch(e) {} };
   const c = await authCall('GET', '/auth/config');
-  if (c.status === 200) { authState.enabled = !!c.body.loginEnabled; authState.requireLogin = !!c.body.requireLogin; authState.ownerCodeRequired = !!c.body.ownerCodeRequired; lsSet('yinan_auth_cfg', { e: authState.enabled, r: authState.requireLogin }); }
+  if (c.status === 200) { authState.enabled = !!c.body.loginEnabled; authState.requireLogin = !!c.body.requireLogin; authState.ownerCodeRequired = !!c.body.ownerCodeRequired; authState.plans = c.body.plans || []; authState.paymentMode = c.body.paymentMode; lsSet('yinan_auth_cfg', { e: authState.enabled, r: authState.requireLogin }); }
   else { const k = lsGet('yinan_auth_cfg'); authState.enabled = !!(k && k.e); authState.requireLogin = !!(k && k.r); }
   if (getSession()) {
     const m = await authCall('GET', '/auth/me');
-    if (m.status === 200) { authState.user = m.body.user; authState.household = m.body.household; lsSet('yinan_auth_me', { u: m.body.user, h: m.body.household }); }
+    if (m.status === 200) { authState.user = m.body.user; authState.household = m.body.household; authState.plan = m.body.plan || null; authState.memberCount = m.body.memberCount == null ? null : m.body.memberCount; lsSet('yinan_auth_me', { u: m.body.user, h: m.body.household }); }
     else if (m.status === 401) { setSession(''); authState.user = null; authState.household = null; lsSet('yinan_auth_me', null); }
     else { const k = lsGet('yinan_auth_me'); if (k) { authState.user = k.u; authState.household = k.h; } }
   } else { authState.user = null; authState.household = null; lsSet('yinan_auth_me', null); }
+  await tryPendingInvite();
   authState.members = null;
   if (authState.household && authState.household.role === 'owner' && authState.user) { const l = await authCall('GET', '/auth/members'); if (l.status === 200) authState.members = l.body.members; }
   renderAuthCard();
@@ -3306,6 +3309,120 @@ async function handleLineCallback() {
   await refreshAuth();
   if (FAMILY_MODE && familyGateIsOpen()) refreshFamily(true);
 }
+
+// ── 建立家庭（訂閱，示範）／家庭密語／邀請連結 ─────────────────────
+const INVITE_KEY = 'yinan_pending_invite';
+let ovView = null, createdInfo = null, selPlan = 'plus';
+function captureInvite() {   // 邀請連結：https://…/#join=<邀請憑證>；憑證放在 # 之後，不會送到任何伺服器紀錄；存起來，等登入後自動加入
+  try {
+    const m = /(?:^|[#&])join=([0-9a-f]{32})\b/.exec(location.hash || '');
+    if (!m) return;
+    localStorage.setItem(INVITE_KEY, JSON.stringify({ v: m[1], t: Date.now() }));
+    history.replaceState(null, '', location.pathname + location.search);
+    loginOverlayOpen = true;
+  } catch(e) {}
+}
+function pendingInvite() { try { const r = JSON.parse(localStorage.getItem(INVITE_KEY) || 'null'); if (r && r.v && Date.now() - r.t < 7 * 86400000) return r.v; localStorage.removeItem(INVITE_KEY); } catch(e) {} return ''; }
+function clearInvite() { try { localStorage.removeItem(INVITE_KEY); } catch(e) {} }
+async function tryPendingInvite() {   // 已登入、還沒有家庭、手上有邀請連結 → 自動加入（不必輸入家庭密語）
+  const v = pendingInvite(); if (!v || !authState.user) return;
+  if (authState.household) { clearInvite(); return; }
+  const r = await authCall('POST', '/auth/join', { invite: v });
+  if (r.status === 200) { clearInvite(); const m = await authCall('GET', '/auth/me'); if (m.status === 200) authState.household = m.body.household; showToast('已加入家庭：' + ((r.body.household && r.body.household.name) || '')); }
+  else if (r.status === 0) { /* 離線：保留邀請，之後再試 */ }
+  else { clearInvite(); showToast(r.status === 403 && r.body && r.body.message === 'household full' ? '這個家庭人數已滿，請通知家屬升級方案' : '邀請連結已失效，請向家屬要新的連結，或輸入家庭密語'); }
+}
+async function copyText(t, okMsg) {
+  try { await navigator.clipboard.writeText(t); showToast(okMsg || '已複製'); return true; } catch(e) {}
+  try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); if (ok) { showToast(okMsg || '已複製'); return true; } } catch(e) {}
+  window.prompt('請複製：', t); return false;
+}
+function planLine(p) { return p ? esc(p.name) + '（NT$' + p.price + '／月，' + (p.max == null ? '人數不限' : '最多 ' + p.max + ' 人') + '）' : ''; }
+async function makeInviteLink() {
+  const r = await authCall('POST', '/auth/invite', {});
+  if (r.status !== 200 || !r.body.invite) { showToast(r.status === 429 ? '邀請連結太多了，請先撤銷舊的' : '產生邀請連結失敗'); return null; }
+  return location.origin + location.pathname + '#join=' + r.body.invite;
+}
+function inviteText(link) { const n = (createdInfo && createdInfo.name) || (authState.household && authState.household.name) || '家庭'; return '邀請你加入銀安APP「' + n + '」，點連結用 LINE 登入就會自動加入（7 天內有效）：\n' + link; }
+async function shareInviteLine() { const l = await makeInviteLink(); if (!l) return; location.href = 'https://line.me/R/share?text=' + encodeURIComponent(inviteText(l)); }
+async function copyInviteLink() { const l = await makeInviteLink(); if (l) await copyText(l, '已複製邀請連結，貼給家人／居服員即可'); }
+async function revokeInvites() { if (!confirm('撤銷後，之前發出去的邀請連結全部失效（已加入的人不受影響）。確定嗎？')) return; const r = await authCall('POST', '/auth/invite/revoke', {}); showToast(r.status === 200 ? '已撤銷所有邀請連結' : '撤銷失敗'); }
+async function regenToken() {
+  if (!confirm('重新產生後，舊的家庭密語會立刻失效（已登入的成員不受影響）。確定嗎？')) return;
+  const r = await authCall('POST', '/auth/household/regen-token', {});
+  const box = document.querySelector('#members-overlay #mg-box') || document.getElementById('mg-box');
+  if (r.status === 200 && r.body.token) { if (box) box.innerHTML = '新的家庭密語：<b style="font-size:20px;letter-spacing:3px;">' + esc(r.body.token) + '</b> <button onclick="copyText(' + escJs(r.body.token) + ',\'已複製家庭密語\')" style="font-size:12px;padding:4px 10px;border-radius:8px;border:1px solid var(--blue-m);color:var(--blue-m);background:white;cursor:pointer;">複製</button><div style="font-size:11px;color:var(--g500);margin-top:4px;">只顯示這一次。</div>'; showToast('已重新產生家庭密語'); }
+  else showToast(r.body && r.body.message === 'managed by admin' ? '這個家庭的密語由系統管理員管理' : '重新產生失敗');
+}
+async function changePlanUi(id) {
+  const p = (authState.plans || []).find(x => x.id === id); if (!p) return;
+  if (authState.plan && authState.plan.id === id) return;
+  if (!confirm('變更為「' + p.name + '」NT$' + p.price + '／月？' + (authState.paymentMode === 'live' ? '' : '\n（示範：模擬訂閱）'))) { await refreshAuth(); return; }
+  const r = await authCall('POST', '/auth/household/plan', { plan: id, confirm: true });
+  showToast(r.status === 200 ? '已變更方案' : r.status === 409 ? '目前成員數超過這個方案的上限，請先撤銷成員' : '變更失敗');
+  await refreshAuth();
+}
+function manageHtml() {   // 管理者專用：方案、人數、邀請與家庭密語
+  const hh = authState.household; if (!hh || hh.role !== 'owner') return '';
+  const bs = 'font-size:12px;padding:8px 10px;border-radius:10px;cursor:pointer;font-family:var(--font);font-weight:800;';
+  const p = authState.plan;
+  let h = '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--g200);"><div style="font-size:13px;font-weight:800;color:var(--g700);">家庭方案與邀請</div>'
+    + '<div style="font-size:12px;color:var(--g600);margin-top:4px;line-height:1.7;">' + (p ? '目前方案：<b>' + planLine(p) + '</b>' : '目前方案：未設定（人數不限）') + (authState.memberCount != null ? '｜成員 ' + authState.memberCount + (p && p.max != null ? '／' + p.max : '') + ' 人' : '') + '</div>';
+  if (p && (authState.plans || []).length) h += '<select onchange="changePlanUi(this.value)" style="margin-top:6px;font-size:12px;padding:6px;border-radius:8px;border:1px solid var(--g200);">' + authState.plans.map(x => '<option value="' + x.id + '"' + (x.id === p.id ? ' selected' : '') + '>' + esc(x.name) + ' NT$' + x.price + '／月（' + (x.max == null ? '不限人數' : '最多 ' + x.max + ' 人') + '）</option>').join('') + '</select>';
+  h += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">'
+    + '<button onclick="shareInviteLine()" style="' + bs + 'border:none;background:#06C755;color:white;">用 LINE 分享邀請連結</button>'
+    + '<button onclick="copyInviteLink()" style="' + bs + 'border:2px solid var(--blue-m);background:white;color:var(--blue-m);">複製邀請連結</button>'
+    + '<button onclick="regenToken()" style="' + bs + 'border:2px solid var(--g200);background:white;color:var(--g700);">重新產生家庭密語</button>'
+    + '<button onclick="revokeInvites()" style="' + bs + 'border:2px solid #FEB2B2;background:white;color:#C53030;">撤銷邀請連結</button></div>'
+    + '<div id="mg-box" style="margin-top:8px;font-size:13px;color:var(--g700);line-height:1.7;"></div>'
+    + '<div style="font-size:11px;color:var(--g500);margin-top:6px;line-height:1.6;">邀請連結 7 天內有效，對方用 LINE 登入就會以「照顧者」身分自動加入，不必輸入密語；也可以直接把家庭密語給對方手動輸入。</div></div>';
+  return h;
+}
+function openCreateFamily() { ovView = 'plans'; loginOverlayOpen = true; renderLoginOverlay(); }
+function closeCreateFamily() { ovView = null; renderLoginOverlay(); }
+function pickPlan(id) { selPlan = id; renderLoginOverlay(); }
+async function subscribeFamily() {
+  const p = (authState.plans || []).find(x => x.id === selPlan); if (!p) return;
+  if (!confirm('確認訂閱「' + p.name + '」？\nNT$' + p.price + '／月，' + (p.max == null ? '人數不限' : '最多 ' + p.max + ' 人（含你）') + (authState.paymentMode === 'live' ? '' : '\n\n（示範：模擬訂閱）'))) return;
+  const nm = document.getElementById('ov-family-name');
+  const r = await authCall('POST', '/auth/household/create', { plan: selPlan, confirm: true, name: ((nm && nm.value) || '').trim() });
+  if (r.status !== 200 || !r.body.token) { showToast(r.status === 409 ? '你已經有家庭了' : r.status === 429 ? '操作太頻繁，請稍後再試' : '建立失敗，請稍後再試'); return; }
+  createdInfo = { token: r.body.token, name: r.body.household.name, plan: r.body.plan }; ovView = 'created'; clearInvite();
+  await refreshAuth(); renderLoginOverlay();
+}
+function ovPlansHtml(b) {
+  const plans = authState.plans || [];
+  let h = '<div style="max-width:420px;margin:0 auto;color:white;"><div style="font-size:36px;text-align:center;">🏠</div>'
+    + '<div style="font-size:21px;font-weight:900;text-align:center;margin-top:4px;">建立我的家庭</div>'
+    + '<div style="font-size:13px;line-height:1.7;opacity:.92;text-align:center;margin:8px 0 14px;">選擇方案後，系統會自動產生「家庭密語」，你會成為這個家庭的管理者，並可以邀請看護、居服員與其他家人加入。</div>';
+  plans.forEach(p => {
+    const on = p.id === selPlan;
+    h += '<div onclick="pickPlan(\'' + p.id + '\')" style="cursor:pointer;margin-top:10px;padding:14px 16px;border-radius:14px;background:' + (on ? 'white' : 'rgba(255,255,255,.14)') + ';color:' + (on ? '#1a365d' : 'white') + ';border:2px solid ' + (on ? 'white' : 'rgba(255,255,255,.35)') + ';display:flex;align-items:center;gap:12px;">'
+      + '<div style="font-size:20px;">' + (on ? '🔘' : '⚪') + '</div><div style="flex:1;"><div style="font-weight:900;font-size:16px;">' + esc(p.name) + '</div><div style="font-size:12px;opacity:.85;margin-top:2px;">' + (p.max == null ? '家庭人數不限' : '最多 ' + p.max + ' 人加入家庭（含你）') + '</div></div>'
+      + '<div style="font-weight:900;font-size:18px;">NT$' + p.price + '<span style="font-size:11px;font-weight:700;">／月</span></div></div>';
+  });
+  h += '<input class="ff-input" id="ov-family-name" autocomplete="off" maxlength="30" placeholder="家庭名稱（選填，例如：王家）" style="width:100%;box-sizing:border-box;margin-top:14px;">'
+    + (authState.paymentMode === 'live' ? '' : '<div style="font-size:11px;line-height:1.6;opacity:.85;margin-top:8px;">※ 示範：模擬訂閱。</div>')
+    + '<button onclick="subscribeFamily()" style="' + b + 'background:white;color:#2b6cb0;margin-top:14px;">訂閱並建立家庭</button>'
+    + '<button onclick="closeCreateFamily()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);">返回</button></div>';
+  return h;
+}
+function ovCreatedHtml(b) {
+  const c = createdInfo || {};
+  return '<div style="max-width:420px;margin:0 auto;color:white;"><div style="font-size:40px;text-align:center;">🎉</div>'
+    + '<div style="font-size:21px;font-weight:900;text-align:center;margin-top:4px;">家庭建立完成</div>'
+    + '<div style="text-align:center;opacity:.9;margin:6px 0 14px;font-size:13px;">' + esc(c.name || '') + '｜' + planLine(c.plan) + '</div>'
+    + '<div style="background:rgba(255,255,255,.16);border-radius:14px;padding:14px;text-align:center;"><div style="font-size:12px;opacity:.9;">你的家庭密語</div>'
+    + '<div id="ov-created-code" style="font-size:28px;font-weight:900;letter-spacing:4px;margin:6px 0;font-family:ui-monospace,Menlo,monospace;">' + esc(c.token || '') + '</div>'
+    + '<div style="font-size:11px;line-height:1.6;opacity:.9;">這組密語只會顯示這一次，請先複製或分享給家人。之後可在「設定→個人登入」重新產生。</div></div>'
+    + '<button onclick="copyText(createdInfo.token,\'已複製家庭密語\')" style="' + b + 'background:white;color:#2b6cb0;">複製家庭密語</button>'
+    + '<button onclick="shareInviteLine()" style="' + b + 'background:#06C755;color:white;">用 LINE 分享邀請連結</button>'
+    + '<button onclick="copyInviteLink()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);">複製邀請連結</button>'
+    + '<div style="font-size:11px;line-height:1.7;opacity:.88;margin-top:8px;">對方點邀請連結、用 LINE 登入，就會自動以「照顧者」身分加入，不需要輸入密語。只拿到密語的人也可以手動輸入。</div>'
+    + '<button onclick="finishCreated()" style="' + b + 'background:#2f855a;color:white;margin-top:18px;">進入銀安APP</button></div>';
+}
+function finishCreated() { ovView = null; createdInfo = null; loginOverlayOpen = false; renderLoginOverlay(); renderAuthCard(); }
+
 // ── 登入完成畫面：LINE 授權導回（尤其是 iOS 跳到 Safari）時，不需要任何長輩資料就能加入家庭、產生轉移碼 ──
 let loginOverlayOpen = false;
 async function joinFromOverlay() {
@@ -3336,6 +3453,7 @@ async function openMembersPanel() {
       + ['owner', 'caregiver', 'family'].map(r => '<option value="' + r + '"' + (m.role === r ? ' selected' : '') + '>' + ROLE_LABEL[r] + '</option>').join('') + '</select>')
       + (mine ? '' : '<button onclick="removeMemberUi(' + escJs(m.id) + ').then(openMembersPanel)" style="font-size:12px;padding:5px 9px;border-radius:8px;border:1px solid #FEB2B2;color:#C53030;background:white;cursor:pointer;">撤銷</button>') + '</div>';
   });
+  h += manageHtml();
   if (list.length) h += '<div style="font-size:11px;color:var(--g500);margin-top:10px;line-height:1.6;">想換管理者：先把對方設為「家屬（管理者）」，再請對方調整你的角色。自己的角色不能自己改，至少要保留一位管理者。</div>';
   h += '<button onclick="document.getElementById(\'members-overlay\').remove()" style="margin-top:16px;width:100%;padding:12px;border-radius:12px;border:none;background:var(--blue-m);color:white;font-weight:800;font-size:14px;cursor:pointer;font-family:var(--font);">關閉</button></div>';
   ov.innerHTML = h;
@@ -3363,6 +3481,7 @@ function renderLoginOverlay() {
       + '<div style="font-size:22px;font-weight:900;text-align:center;margin-top:6px;">登入銀安APP</div>'
       + '<div style="font-size:13px;line-height:1.7;opacity:.9;text-align:center;margin:8px 0 18px;">家人已經建立過照護對象，或你想在這支手機接續使用？登入後會自動帶出資料，不用重做評估。</div>'
       + '<button onclick="startLineLogin()" style="' + b + 'background:#06C755;color:white;">使用 LINE 登入</button>'
+      + (pendingInvite() ? '<div style="margin-bottom:12px;font-size:13px;line-height:1.7;text-align:center;background:rgba(6,199,85,.28);border-radius:12px;padding:10px;">📩 你收到了加入家庭的邀請，登入後會自動加入。</div>' : '')
       + (pollingLogin ? '<div style="margin-top:12px;font-size:13px;line-height:1.7;text-align:center;background:rgba(255,255,255,.16);border-radius:12px;padding:10px;">⏳ 等待 LINE 登入完成…<br>如果 LINE 把你帶到瀏覽器，登入完成後回到這個畫面，會自動登入。</div>' : '')
       + '<div style="font-size:12px;line-height:1.7;opacity:.9;margin-top:18px;">已經在手機瀏覽器登入過？輸入轉移碼：</div>'
       + '<div style="display:flex;gap:8px;margin-top:6px;"><input class="ff-input" id="ov-transfer-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="轉移碼（8 碼）" style="flex:1;margin:0;box-sizing:border-box;">'
@@ -3370,6 +3489,8 @@ function renderLoginOverlay() {
       + (forced ? '' : '<button onclick="closeLoginOverlay()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);margin-top:24px;">返回</button>') + (forced ? sos : '') + legalLinks('#BEE3F8') + '</div>';
     return;
   }
+  if (ovView === 'created') { ov.innerHTML = ovCreatedHtml(b); return; }
+  if (ovView === 'plans' && !authState.household) { ov.innerHTML = ovPlansHtml(b); return; }
   let h = '<div style="max-width:420px;margin:0 auto;color:white;"><div style="font-size:40px;text-align:center;">✅</div>'
     + '<div style="font-size:22px;font-weight:900;text-align:center;margin-top:6px;">LINE 登入成功</div>'
     + '<div style="text-align:center;margin:6px 0 18px;opacity:.9;">' + esc(authState.user.name || '') + (authState.household ? '｜' + esc(authState.household.name || '家庭') + '｜' + esc(ROLE_LABEL[authState.household.role] || '') : '') + '</div>';
@@ -3379,7 +3500,9 @@ function renderLoginOverlay() {
       + (FAMILY_MODE
         ? (authState.ownerCodeRequired ? '<input class="ff-input" id="ov-owner-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="管理者邀請碼（選填，OWN 開頭）" style="width:100%;box-sizing:border-box;margin-top:8px;"><div style="font-size:11px;line-height:1.6;opacity:.85;margin-top:8px;">' + JOIN_FAMILY_HINT + '</div>' : '<div style="font-size:11px;line-height:1.6;opacity:.85;margin-top:8px;">' + JOIN_FAMILY_HINT_OPEN + '</div>')
         : '<div style="font-size:11px;line-height:1.6;opacity:.85;margin-top:8px;">' + JOIN_CAREGIVER_HINT + '</div>')
-      + '<button onclick="joinFromOverlay()" style="' + b + 'background:white;color:#2b6cb0;">加入家庭</button>';
+      + '<button onclick="joinFromOverlay()" style="' + b + 'background:white;color:#2b6cb0;">加入家庭</button>'
+      + (pendingInvite() ? '<div style="margin-top:10px;font-size:13px;text-align:center;">📩 正在用邀請連結加入…</div>' : '')
+      + '<div style="margin-top:16px;text-align:center;font-size:13px;line-height:1.8;opacity:.95;">還沒有家庭密語？<a href="#" onclick="openCreateFamily();return false;" style="color:white;font-weight:900;text-decoration:underline;">建立我的家庭</a><div style="font-size:11px;opacity:.85;">看護／居服員請向家屬索取家庭密語或邀請連結</div></div>';
   } else {
     h += '<div style="background:rgba(255,255,255,.14);border-radius:14px;padding:14px;margin-top:6px;font-size:13px;line-height:1.7;">如果你平常用的是<b>主畫面上的銀安 App</b>：按下面的按鈕產生轉移碼，再到主畫面 App →設定→個人登入輸入。</div>'
       + '<button onclick="showTransferCode(\'ov-transfer-box\')" style="' + b + 'background:#06C755;color:white;">產生轉移碼</button>'
@@ -3397,7 +3520,7 @@ function joinPayload(token, ownerCode) {
   if (ownerCode) return { token, role: 'owner', ownerCode };
   return { token, role: authState.ownerCodeRequired ? 'family' : 'owner' };   // 後端沒要求邀請碼時，家屬入口直接成為管理者
 }
-function joinErrMsg(r) { return r.status === 401 ? '家庭密語不正確' : (r.status === 403 && r.body && r.body.message === 'owner code invalid') ? '管理者邀請碼不正確（沒有邀請碼的話，欄位留空就會以「家屬」身分加入，只能查看）' : r.status === 409 ? '你已經加入另一個家庭' : '加入失敗，請稍後再試'; }
+function joinErrMsg(r) { return (r.status === 403 && r.body && r.body.message === 'household full') ? '這個家庭人數已滿，請通知家屬升級方案' : r.status === 401 ? '家庭密語不正確（請確認英文大小寫）' : (r.status === 403 && r.body && r.body.message === 'owner code invalid') ? '管理者邀請碼不正確（沒有邀請碼的話，欄位留空就會以「家屬」身分加入，只能查看）' : r.status === 409 ? '你已經加入另一個家庭' : '加入失敗，請稍後再試'; }
 async function joinHousehold(fromGate) {
   const inp = document.getElementById(fromGate ? 'fg-token' : 'join-token-input');
   const v = ((inp && inp.value) || '').trim();
@@ -3459,7 +3582,8 @@ function renderAuthCard() {
       h += '<div style="font-size:12px;color:var(--g500);margin-top:6px;line-height:1.6;">輸入家人提供的家庭密語，加入同一個家庭（只需要一次）。</div>'
         + '<input class="ff-input" id="join-token-input" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="家庭密語" style="margin-top:8px;">'
         + '<div style="font-size:11px;color:var(--g500);margin-top:6px;line-height:1.6;">' + JOIN_CAREGIVER_HINT + '</div>'
-        + '<button onclick="joinHousehold(false)" style="' + btn + 'margin-top:8px;width:100%;background:var(--blue-m);color:white;">加入家庭</button>';
+        + '<button onclick="joinHousehold(false)" style="' + btn + 'margin-top:8px;width:100%;background:var(--blue-m);color:white;">加入家庭</button>'
+        + '<div style="margin-top:10px;font-size:12px;color:var(--g600);line-height:1.7;">還沒有家庭密語？<a href="#" onclick="openCreateFamily();return false;" style="color:var(--blue-m);font-weight:800;">建立我的家庭</a></div>';
     } else if (authState.members) {
       h += '<div style="font-size:12px;color:var(--g500);margin-top:10px;font-weight:700;">家庭成員（只有管理者看得到）</div>';
       authState.members.forEach(m => {
@@ -3471,6 +3595,7 @@ function renderAuthCard() {
       });
       h += '<div style="font-size:11px;color:var(--g500);margin-top:8px;line-height:1.6;">想換管理者：先把對方設為「家屬（管理者）」，再請對方調整你的角色。自己的角色不能自己改，至少要保留一位管理者。</div>';
     }
+    h += manageHtml();
     h += '<button onclick="showTransferCode()" style="' + btn + 'margin-top:10px;width:100%;background:white;color:var(--blue-m);border:2px solid var(--blue-m);">產生轉移碼（帶到主畫面 App）</button><div id="transfer-box" style="margin-top:8px;font-size:14px;color:var(--g700);line-height:1.6;"></div>';
     h += '<button onclick="lineLogout()" style="' + btn + 'margin-top:10px;width:100%;background:white;color:var(--g700);border:2px solid var(--g200);">登出</button>';
   }
@@ -5205,6 +5330,7 @@ function saveCareProfiles() {
 function renderProfilesList() {
   const list = document.getElementById('profiles-list');
   if (!list) return;
+  const addBar = document.getElementById('profiles-add-bar'); if (addBar) addBar.style.display = careProfiles.length ? 'none' : 'block';   // 一個家庭一位照護對象：已經有了就不顯示新增按鈕
   if (careProfiles.length === 0) {
     list.innerHTML = `<div style="text-align:center;padding:48px 20px;color:var(--g400);">
       <div style="font-size:56px;margin-bottom:14px;">👤</div>
@@ -5302,6 +5428,7 @@ function deleteProfile(e, idx) {
 }
 
 function addNewProfile() {
+  if (careProfiles.length >= 1) { showToast('一個家庭只有一位照護對象'); return; }
   document.getElementById('profiles-screen').style.display = 'none';
   document.getElementById('assessment').classList.remove('done');
   asmntCurrent = 0; asmntAnswers = { name:'', age:'', mobility:'', conditions:[] };
