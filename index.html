@@ -3354,11 +3354,13 @@ async function subscribeFamily() {
   const p = (authState.plans || []).find(x => x.id === selPlan); if (!p) return;
   if (!confirm('確認訂閱「' + p.name + '」？\nNT$' + p.price + '／月，' + (p.max == null ? '人數不限' : '最多 ' + p.max + ' 人（含你）') + (authState.paymentMode === 'live' ? '' : '\n\n（示範：模擬訂閱）'))) return;
   const nm = document.getElementById('ov-family-name');
+  document.querySelectorAll('#login-overlay button').forEach(x => { x.disabled = true; x.style.opacity = '.6'; if (/訂閱並建立家庭/.test(x.textContent)) x.textContent = '建立中…'; });   // 立刻有回應，避免像卡住
   const r = await authCall('POST', '/auth/household/create', { plan: selPlan, confirm: true, name: ((nm && nm.value) || '').trim() });
-  if (r.status !== 200 || !r.body.token) { showToast(r.status === 409 ? '你已經有家庭了' : r.status === 429 ? '操作太頻繁，請稍後再試' : '建立失敗，請稍後再試'); return; }
+  if (r.status !== 200 || !r.body.token) { showToast(r.status === 409 ? '你已經有家庭了' : r.status === 429 ? '操作太頻繁，請稍後再試' : '建立失敗，請稍後再試'); renderLoginOverlay(); return; }
   createdInfo = { token: r.body.token, name: r.body.household.name, plan: r.body.plan }; clearInvite(); famNameDraft = '';
   try { localStorage.setItem('yinan_created_pending', JSON.stringify(createdInfo)); } catch(e) {}   // 密語先暫存，等初評填完才顯示（顯示後立刻清除）
-  await refreshAuth(); startFirstAssessment();
+  authState.household = { id: r.body.household.id, name: r.body.household.name, role: 'owner' }; authState.plan = r.body.plan || authState.plan;   // 先當作已加入，強制登入畫面才不會在等待時跳出來
+  startFirstAssessment(); refreshAuth();   // 先直接進初評；登入資訊在背景更新，不讓畫面等網路
 }
 function ovPlansHtml(b) {
   const plans = authState.plans || [];
@@ -3420,7 +3422,7 @@ function ovEntryHtml(b) {
     + '<div style="font-size:20px;font-weight:900;text-align:center;margin-top:6px;">長輩資料建立完成</div>'
     + '<div style="margin-top:24px;background:rgba(255,255,255,.14);border-radius:14px;padding:14px;"><div style="font-weight:900;font-size:15px;text-align:center;">是否為家庭照顧者呢？</div>'
     + '<div style="font-size:12px;line-height:1.7;opacity:.92;text-align:center;margin-top:4px;">照顧者會自己用銀安APP記錄；只想查看狀況的家屬，會進入家屬頁面。選擇後這支手機下次會直接開到這裡，之後可以隨時切換。</div>'
-    + '<button onclick="chooseEntry(\'caregiver\')" style="' + b + 'background:#2f855a;color:white;">是，我要自己記錄（進入銀安APP）</button>'
+    + '<button onclick="chooseEntry(\'caregiver\')" style="' + b + 'background:#16A34A;color:white;box-shadow:0 4px 14px rgba(22,163,74,.45);">是，我要自己記錄（進入銀安APP）</button>'
     + '<button onclick="chooseEntry(\'family\')" style="' + b + 'background:white;color:#2b6cb0;">不是，我只要查看（進入家屬頁面）</button></div></div>';
 }
 function chooseEntry(v) {
