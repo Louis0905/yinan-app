@@ -3543,7 +3543,7 @@ function renderLoginOverlay() {
   }
   if (!forced) h += '<button onclick="closeLoginOverlay()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);">' + (authState.household ? (FAMILY_MODE ? '進入家屬頁面' : '進入銀安APP') : '直接在瀏覽器使用') + '</button>';
   if (forced) h += sos;
-  if (!authState.household) h += '<div style="margin-top:14px;text-align:center;font-size:13px;"><a href="#" id="ov-logout" onclick="ovLogout();return false;" style="color:#BEE3F8;text-decoration:underline;">登出，換一個 LINE 帳號</a></div>';
+  if (!authState.household) h += '<button id="ov-logout" onclick="ovLogout()" style="' + b + 'background:#E53E3E;color:white;border:none;margin-top:22px;">登出，換一個 LINE 帳號</button>';
   h += legalLinks('#BEE3F8') + '</div>';
   ov.innerHTML = h;
 }
