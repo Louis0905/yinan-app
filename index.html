@@ -16,6 +16,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2B6CB0">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>html.fam-boot body::after{content:'';position:fixed;inset:0;background:#fff;z-index:2000000;}</style>
+<script>try { if (new URLSearchParams(location.search).get('role') === 'family') document.documentElement.classList.add('fam-boot'); } catch(e) {}</script>
 <style>
 :root {
   --red:#E53E3E;--red-d:#C53030;--red-l:#FFF5F5;
@@ -1089,17 +1091,6 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
               <!-- 菲律賓語暫時隱藏：翻譯資料仍有大量錯誤（被印尼語內容覆蓋），待修正後再開放 -->
             </div>
             <div class="acct-divider"></div>
-            <div class="acct-item" onclick="navTo('p-settings','fwd');closeAcctMenu()">
-              <div class="ai-av">⚙️</div>
-              <div class="ai-info"><div class="ai-name" data-i18n="settings">設定</div><div class="ai-role" data-i18n="settings_desc">深色模式、字體大小</div></div>
-              <span style="color:var(--g300);font-size:16px;">›</span>
-            </div>
-            <div class="acct-item" onclick="closeAcctMenu();showProfilesScreen()">
-              <div class="ai-av">👥</div>
-              <div class="ai-info"><div class="ai-name" data-i18n="menu_switch">切換照護對象</div><div class="ai-role" id="acct-profiles-count" data-i18n="manage_profiles_desc">管理所有照護對象</div></div>
-              <span style="color:var(--g300);font-size:16px;">›</span>
-            </div>
-            <div class="acct-divider"></div>
             <div class="acct-item" onclick="resetApp()" style="color:var(--red-d);">
               <div class="ai-av">🔄</div>
               <div class="ai-info"><div class="ai-name" style="color:var(--red-d);" data-i18n="menu_reassess">重新評估</div><div class="ai-role" data-i18n="reassess_desc">清除資料重新開始</div></div>
@@ -1458,7 +1449,7 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
         <div id="stress-calendar" style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;"></div>
       </div>
 
-      <div class="alert-strip" id="stress-alert-strip">
+      <div class="alert-strip" id="stress-alert-strip" style="display:none;">
         <span style="font-size:20px;">⚠️</span>
         <div><div class="as-t" data-i18n="stress_high_alert">最近壓力偏高</div><div class="as-s" data-i18n="stress_high_sub">👉 建議休息或尋求協助</div></div>
       </div>
@@ -3408,9 +3399,9 @@ function startFirstAssessment() {   // 建立家庭後先填初評；填完才�
   finishCreated();
   try { if (careProfiles.length === 0) addNewProfile(); } catch(e) {}   // 直接進入初評（先看到歡迎頁），不用再按「新增照護對象」
 }
+function needEntryAsk() { let need = false; try { need = localStorage.getItem('yinan_need_entry') === '1'; } catch(e) {} return need && !!(authState.user && authState.household); }
 function maybeAskEntry() {   // 初評填完、進入APP時呼叫
-  let need = false; try { need = localStorage.getItem('yinan_need_entry') === '1'; } catch(e) {}
-  if (!need || !(authState.user && authState.household)) return;
+  if (!needEntryAsk()) return;
   ovView = 'entry'; loginOverlayOpen = true; renderLoginOverlay();
 }
 function ovEntryHtml(b) {
@@ -3423,7 +3414,7 @@ function ovEntryHtml(b) {
 }
 function chooseEntry(v) {
   try { localStorage.removeItem('yinan_need_entry'); } catch(e) {}
-  if (v === 'family') { showToast('正在前往家屬頁面…'); setTimeout(goFamilyEntry, 900); } else { setEntry('caregiver'); finishCreated(); }
+  if (v === 'family') { showToast('正在前往家屬頁面…'); setTimeout(goFamilyEntry, 900); } else { setEntry('caregiver'); revealApp(); finishCreated(); }
 }
 function finishCreated() { ovView = null; createdInfo = null; loginOverlayOpen = false; renderLoginOverlay(); renderAuthCard(); }
 
@@ -3493,12 +3484,13 @@ function renderLoginOverlay() {
   if (ov && ovIdleActive() === false) ovLastAct = Date.now();
   if (!loginOverlayOpen && loginForced()) loginOverlayOpen = true;
   if (!loginOverlayOpen) { if (ov) ov.remove(); return; }
+  if (typeof famBootDone === 'function') famBootDone();
   const forced = loginForced();
   const sos = '';   // 登入畫面不放 119：緊急時直接用手機撥號即可
   if (!ov) { ov = document.createElement('div'); ov.id = 'login-overlay'; ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:linear-gradient(160deg,#1a365d,#2b6cb0 60%,#4299e1);overflow:auto;padding:36px 24px;box-sizing:border-box;font-family:var(--font);'; document.body.appendChild(ov); }
   const b = 'width:100%;padding:14px;border-radius:14px;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);margin-top:10px;';
   if (!authState.user) {   // 還沒登入：新用戶不必先做評估問卷，從這裡直接登入
-    ov.innerHTML = '<div style="max-width:420px;margin:0 auto;color:white;"><div style="font-size:40px;text-align:center;">🪪</div>'
+    ov.innerHTML = '<div style="max-width:420px;margin:0 auto;color:white;">' + '<div style="font-size:40px;text-align:center;">🪪</div>'
       + '<div style="font-size:22px;font-weight:900;text-align:center;margin-top:6px;">登入銀安APP</div>'
       + '<div style="font-size:13px;line-height:1.7;opacity:.9;text-align:center;margin:8px 0 18px;">家人已經建立過照護對象，或你想在這支手機接續使用？登入後會自動帶出資料，不用重做評估。</div>'
       + '<button onclick="startLineLogin()" style="' + b + 'background:#06C755;color:white;">使用 LINE 登入</button>'
@@ -4637,6 +4629,7 @@ function renderWeeklyTrend() {
 }
 
 function syncStressUI(emoji, level, isRecorded) {
+  const strip = document.getElementById('stress-alert-strip'); if (strip) strip.style.display = (isRecorded && level === 'red') ? 'flex' : 'none';   // 只有今天填了「偏高」才顯示
   // 首頁卡片
   const homeSub = document.getElementById('home-stress-sub');
   if (homeSub) {
@@ -5535,13 +5528,15 @@ function enterApp() {
     postToServer('/profile', { ...window.userProfile, event:'completed' });
     applyProfile(window.userProfile);
   }
+  if (needEntryAsk()) { maybeAskEntry(); return; }   // 還要先問「是否為家庭照顧者」：銀安APP保持藏著，選了才顯示
+  revealApp();
+}
+function revealApp() {
   document.getElementById('assessment').classList.add('done');
   const sbar = document.getElementById('sbar');
   if (sbar) sbar.classList.remove('dark');
   updateAcctDisplay(); updateHomeCards();
-  // 顯示介面切換按鈕
-  setTimeout(maybeAskEntry, 900);
-  setTimeout(() => showToast(t('added_care_list_toast').replace('{name}', trName(window.userProfile?.name))), 600);
+  if (window.userProfile) setTimeout(() => showToast(t('added_care_list_toast').replace('{name}', trName(window.userProfile.name))), 600);
 }
 
 function resetApp() { closeAcctMenu(); showProfilesScreen(); }
@@ -8710,8 +8705,10 @@ function showFamilyQR() {
   area.style.display = 'block';
 }
 
+function famBootDone() { try { document.documentElement.classList.remove('fam-boot'); } catch(e) {} }   // 家屬入口開啟時先蓋白底，避免一閃而過銀安APP的畫面與資料
 function startFamilyMode() {
   currentRole = 'family';
+  setTimeout(famBootDone, 8000);   // 保險：最久 8 秒後一定放開
   ['assessment','privacy-screen','login-screen','profiles-screen'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -8734,6 +8731,7 @@ function familyLogout() {
   showFamilyGate('已登出');
 }
 function showFamilyGate(msg) {
+  famBootDone();
   const g = document.getElementById('family-gate'); if (g) g.style.display = 'flex';
   const m = document.getElementById('fg-msg'); if (m) m.textContent = msg || '';
 }
@@ -8782,6 +8780,7 @@ async function refreshFamilyInner(first) {
   const g = document.getElementById('family-gate'); if (g) g.style.display = 'none';
   renderFamilyView();
   const ov = document.getElementById('family-view-overlay'); if (ov) ov.style.display = 'flex';
+  famBootDone();
 }
 
 function toggleRoleView() {
