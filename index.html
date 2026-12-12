@@ -3249,7 +3249,6 @@ async function refreshAuth() {
   if (authState.household && !FAMILY_MODE && careProfiles.length === 0) checkServer();   // 空的新裝置：連上家庭後自動還原照護對象
 }
 // 輪詢：iOS 主畫面 App 按下登入後，LINE 常在 Safari 完成授權。發起登入的這個畫面憑密鑰自動領取登入憑證，不必手動輸轉移碼
-const APP_BUILD = '2026-12-12 登入自動接手版';
 const POLL_KEY = 'yinan_login_poll';
 let pollingLogin = false;
 async function pollLineLogin() {
@@ -3356,7 +3355,7 @@ function renderLoginOverlay() {
       + '<div style="font-size:12px;line-height:1.7;opacity:.9;margin-top:18px;">已經在手機瀏覽器登入過？輸入轉移碼：</div>'
       + '<div style="display:flex;gap:8px;margin-top:6px;"><input class="ff-input" id="ov-transfer-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="轉移碼（8 碼）" style="flex:1;margin:0;box-sizing:border-box;">'
       + '<button onclick="redeemFromOverlay()" style="padding:0 18px;border-radius:12px;border:none;background:white;color:#2b6cb0;font-weight:900;cursor:pointer;font-family:var(--font);">確認</button></div>'
-      + (forced ? '' : '<button onclick="closeLoginOverlay()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);margin-top:24px;">返回</button>') + (forced ? sos : '') + '<div style="margin-top:28px;text-align:center;font-size:11px;opacity:.55;">畫面版本：' + APP_BUILD + '</div></div>';
+      + (forced ? '' : '<button onclick="closeLoginOverlay()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);margin-top:24px;">返回</button>') + (forced ? sos : '') + '</div>';
     return;
   }
   let h = '<div style="max-width:420px;margin:0 auto;color:white;"><div style="font-size:40px;text-align:center;">✅</div>'
