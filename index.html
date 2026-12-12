@@ -3546,7 +3546,7 @@ async function checkServer() {
         try { const ps = JSON.parse(localStorage.getItem('yinan_profiles') || '[]'); localProfile = ps.length === 1 ? ps[0] : null; } catch(e) {}
       }
       // 新裝置／另一個瀏覽器空空的，但伺服器上這個家庭已經有照護對象 → 直接還原，不用再做一次評估問卷
-      if (!FAMILY_MODE && sd && sd.profile && sd.profile.name && careProfiles.length === 0 && !(asmntAnswers && asmntAnswers.name)) {
+      if (!FAMILY_MODE && sd && sd.profile && sd.profile.name && careProfiles.length === 0 && !dismissedProfiles().includes(sd.profile.name) && !(asmntAnswers && asmntAnswers.name)) {
         try {
           const pr = Object.assign({}, sd.profile); delete pr.event; delete pr._ts;
           careProfiles = [pr]; saveCareProfiles();
@@ -3556,7 +3556,7 @@ async function checkServer() {
         } catch(e) {}
       }
       // 這支手機本來就有自己的照護對象（名字和家庭的不同）：把家庭的照護對象加進清單並切換過去，不刪掉原本的，避免「資料是家庭的、名字卻是舊的」
-      if (!FAMILY_MODE && authState.household && sd && sd.profile && sd.profile.name && careProfiles.length > 0 && !careProfiles.some(p => p && p.name === sd.profile.name)) {
+      if (!FAMILY_MODE && authState.household && sd && sd.profile && sd.profile.name && careProfiles.length > 0 && !dismissedProfiles().includes(sd.profile.name) && !careProfiles.some(p => p && p.name === sd.profile.name)) {
         try {
           const pr = Object.assign({}, sd.profile); delete pr.event; delete pr._ts;
           careProfiles.push(pr); saveCareProfiles();
@@ -5258,13 +5258,24 @@ function selectProfile(idx) {
   setTimeout(() => showToast(t('switched_to_toast').replace('{name}', trName(p.name))), 400);
 }
 
+// 使用者在這支手機刪掉的照護對象：記下名字，避免「從伺服器同步時又被補回來」
+function dismissedProfiles() { try { return JSON.parse(localStorage.getItem('yinan_dismissed_profiles') || '[]'); } catch(e) { return []; } }
+function setDismissedProfiles(a) { try { localStorage.setItem('yinan_dismissed_profiles', JSON.stringify(a.slice(-30))); } catch(e) {} }
 function deleteProfile(e, idx) {
   e.stopPropagation();
   // 第一次點：變成確認狀態
   const btn = e.currentTarget;
   if (btn.dataset.confirming === 'true') {
+    const gone = careProfiles[idx];
+    if (gone && gone.name) { const d = dismissedProfiles(); if (!d.includes(gone.name)) { d.push(gone.name); setDismissedProfiles(d); } }
+    const serverCur = dbLoad().profile;
     careProfiles.splice(idx, 1);
     if (activeProfileIdx >= careProfiles.length) activeProfileIdx = 0;
+    // 伺服器上的家庭個人檔案如果就是剛刪掉的這位，改成剩下的那位，家屬端與通知才不會一直是已刪除的對象（用 synced 事件，不會清掉紀錄）
+    if (gone && serverCur && serverCur.name === gone.name && careProfiles.length > 0) {
+      const np = careProfiles[Math.min(activeProfileIdx, careProfiles.length - 1)];
+      dbSet('profile', np); postToServer('/profile', { ...np, event: 'synced' });
+    }
     saveCareProfiles();
     renderProfilesList();
     showToast(t('deleted_toast'));
@@ -5310,6 +5321,7 @@ function showProfilesScreen() {
 function enterApp() {
   if (window.userProfile) {
     const existing = careProfiles.findIndex(p => p.name === window.userProfile.name);
+    setDismissedProfiles(dismissedProfiles().filter(n => n !== window.userProfile.name));   // 重新建立同名對象：不再視為已刪除
     if (existing >= 0) { careProfiles[existing] = window.userProfile; activeProfileIdx = existing; }
     else { careProfiles.push(window.userProfile); activeProfileIdx = careProfiles.length - 1; }
     saveCareProfiles();
