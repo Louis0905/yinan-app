@@ -792,6 +792,10 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
 </style>
 <style>html.auth-gate body > *:not(#login-overlay){visibility:hidden!important}</style>
 <script>
+// 這支手機上次選擇「家屬介面」：從主畫面或一般網址開啟時直接進家屬頁面（有 ?code=、?role= 或邀請連結時不處理）
+(function(){try{if(localStorage.getItem('yinan_entry')==='family'&&!location.search&&!/join=/.test(location.hash)){location.replace(location.pathname+'?role=family');}}catch(e){}})();
+</script>
+<script>
 // 重新整理時先蓋住畫面，確認登入狀態後才顯示，避免「先看到下面的資料、過一下才跳出登入畫面」。
 // 上次確認過「不強制登入」，或這支手機已登入並加入家庭時不蓋；最多蓋 6 秒（伺服器連不上時放行）。
 (function(){try{var c=JSON.parse(localStorage.getItem('yinan_auth_cfg')||'null'),m=JSON.parse(localStorage.getItem('yinan_auth_me')||'null'),s=localStorage.getItem('yinan_session');
@@ -1698,30 +1702,22 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
         <!-- 個人登入（LINE Login；後端未啟用時自動隱藏） -->
         <div id="auth-card" class="dark-card" style="display:none;background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);"></div>
 
-        <!-- 家庭密語（連線後端用） -->
-        <div class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);">
-          <div style="font-size:15px;font-weight:800;color:var(--g700);" data-i18n="token_title">🔑 家庭密語</div>
-          <div style="font-size:12px;color:var(--g500);margin-top:2px;line-height:1.6;" data-i18n="token_sub">輸入家人提供的密語，App 才能連到後端同步資料與發送通知。只會存在這支手機上。</div>
-          <input class="ff-input" id="app-token-input" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-                 placeholder="貼上或輸入密語" data-i18n-ph="token_placeholder" style="margin-top:10px;">
-          <div style="display:flex;gap:8px;margin-top:10px;">
+        <!-- 家庭連線：有家庭密語時只顯示連線狀態與「清除」；沒有密語時，登入功能啟用的話整張隱藏（加入家庭走登入畫面），沒啟用才顯示輸入框 -->
+        <div id="token-card" class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);">
+          <div style="font-size:15px;font-weight:800;color:var(--g700);">🌐 家庭連線</div>
+          <div id="app-token-edit">
+            <div style="font-size:12px;color:var(--g500);margin-top:2px;line-height:1.6;" data-i18n="token_sub">輸入家人提供的密語，App 才能連到後端同步資料與發送通知。只會存在這支手機上。</div>
+            <input class="ff-input" id="app-token-input" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                   placeholder="貼上或輸入密語" data-i18n-ph="token_placeholder" style="margin-top:10px;">
             <button onclick="saveAppToken()" data-i18n="token_save"
-                    style="flex:2;padding:10px;border-radius:11px;background:var(--blue-m);color:white;border:none;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">儲存並測試</button>
-            <button onclick="clearAppToken()" data-i18n="token_clear"
-                    style="flex:1;padding:10px;border-radius:11px;background:white;color:var(--g700);border:2px solid var(--g200);font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">清除</button>
+                    style="margin-top:10px;width:100%;padding:10px;border-radius:11px;background:var(--blue-m);color:white;border:none;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">儲存並測試</button>
           </div>
-          <div id="app-token-status" style="font-size:12px;font-weight:700;color:var(--g500);margin-top:10px;"></div>
-        </div>
-
-        <!-- 家屬專用連結 -->
-        <div class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);">
-          <div style="font-size:15px;font-weight:800;color:var(--g700);">👨‍👩‍👧 家屬專用連結</div>
-          <div style="font-size:12px;color:var(--g500);margin-top:2px;line-height:1.6;">家人用自己的手機開啟此連結，輸入家庭密語後即可直接看到照護總覽與警示，不會看到長輩的操作介面。連結本身不含密語。</div>
-          <div style="display:flex;gap:8px;margin-top:10px;">
-            <button onclick="copyFamilyLink()" style="flex:2;padding:10px;border-radius:11px;background:var(--blue-m);color:white;border:none;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">複製連結</button>
-            <button onclick="showFamilyQR()" style="flex:1;padding:10px;border-radius:11px;background:white;color:var(--g700);border:2px solid var(--g200);font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">QR Code</button>
+          <div id="app-token-status" style="font-size:14px;font-weight:700;color:var(--g500);margin-top:8px;"></div>
+          <div id="app-token-locked" style="display:none;">
+            <div style="font-size:11px;color:var(--g500);margin-top:6px;line-height:1.6;">清除家庭密語＝退出這個家庭，並刪除這支手機上的照護資料（家庭的資料仍留在伺服器，重新加入就會帶回來）。</div>
+            <button onclick="clearAppToken()"
+                    style="margin-top:8px;width:100%;padding:10px;border-radius:11px;background:white;color:var(--g700);border:2px solid var(--g200);font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">清除家庭密語</button>
           </div>
-          <div id="family-qr-area" style="display:none;text-align:center;margin-top:12px;"><img id="family-qr-img" alt="家屬連結 QR Code" style="width:160px;height:160px;border-radius:10px;"></div>
         </div>
 
         <!-- 版本 -->
@@ -2210,11 +2206,13 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
   <div id="family-gate" style="position:absolute;inset:0;z-index:900;display:none;flex-direction:column;justify-content:center;background:linear-gradient(160deg,#1a365d,#2b6cb0 60%,#4299e1);padding:32px 28px;overflow:hidden;">
     <div style="font-size:42px;text-align:center;">👨‍👩‍👧</div>
     <div style="font-size:22px;font-weight:900;color:white;text-align:center;margin-top:8px;">銀安 家屬端</div>
-    <div style="font-size:13px;color:rgba(255,255,255,0.8);text-align:center;margin:6px 0 22px;line-height:1.7;">輸入家人提供的家庭密語，<br>即可查看照護總覽與異常警示。</div>
+    <div id="fg-sub" style="font-size:13px;color:rgba(255,255,255,0.8);text-align:center;margin:6px 0 22px;line-height:1.7;">輸入家人提供的家庭密語，<br>即可查看照護總覽與異常警示。</div>
     <input class="ff-input" id="fg-token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="家庭密語" style="width:100%;box-sizing:border-box;">
     <input class="ff-input" id="fg-owner-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="管理者邀請碼（選填）" style="display:none;width:100%;box-sizing:border-box;margin-top:10px;">
-    <button onclick="familyGateSubmit()" style="margin-top:12px;width:100%;padding:14px;border-radius:14px;background:white;color:#2b6cb0;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);">進入</button>
+    <button id="fg-submit" onclick="familyGateSubmit()" style="margin-top:12px;width:100%;padding:14px;border-radius:14px;background:white;color:#2b6cb0;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);">進入</button>
     <button id="fg-line-btn" onclick="startLineLogin()" style="display:none;margin-top:10px;width:100%;padding:14px;border-radius:14px;background:#06C755;color:white;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);">用 LINE 登入</button>
+    <button id="fg-invite-btn" onclick="shareInviteLine()" style="display:none;margin-top:10px;width:100%;padding:14px;border-radius:14px;background:#06C755;color:white;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);">用 LINE 分享邀請連結給照顧者</button>
+    <button id="fg-app-btn" onclick="goCaregiverEntry()" style="display:none;margin-top:10px;width:100%;padding:14px;border-radius:14px;background:transparent;color:white;border:2px solid rgba(255,255,255,.6);font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);">🏠 我自己要記錄，回銀安APP</button>
     <div id="fg-msg" style="font-size:13px;font-weight:700;color:#FED7D7;text-align:center;margin-top:14px;min-height:20px;line-height:1.6;"></div>
   </div>
 
@@ -2295,6 +2293,7 @@ let navStack = ['p-home'];
 // Init: push all off-screen right
 document.addEventListener('DOMContentLoaded', () => {
   captureInvite();
+  try { if (sessionStorage.getItem('yinan_open_join')) { sessionStorage.removeItem('yinan_open_join'); loginOverlayOpen = true; } } catch(e) {}
   handleLineCallback().then(() => refreshAuth()).then(() => pollLineLogin()).catch(() => {});
   document.querySelectorAll('.page:not(.active)').forEach(p => p.style.transform = 'translateX(100%)');
   asmntUpdateFooter();
@@ -3255,6 +3254,7 @@ async function refreshAuth() {
     else { const k = lsGet('yinan_auth_me'); if (k) { authState.user = k.u; authState.household = k.h; } }
   } else { authState.user = null; authState.household = null; lsSet('yinan_auth_me', null); }
   await tryPendingInvite();
+  try { if (authState.plan && authState.plan.active === false && authState.household && authState.household.role === 'owner' && !sessionStorage.getItem('yinan_plan_warned')) { sessionStorage.setItem('yinan_plan_warned', '1'); showToast(FAMILY_MODE ? '⚠️ 這個家庭的訂閱已停止，請到「👥 成員」重新訂閱' : '⚠️ 這個家庭的訂閱已停止，請到設定頁重新訂閱'); } } catch(e) {}
   authState.members = null;
   if (authState.household && authState.household.role === 'owner' && authState.user) { const l = await authCall('GET', '/auth/members'); if (l.status === 200) authState.members = l.body.members; }
   renderAuthCard();
@@ -3330,7 +3330,7 @@ async function tryPendingInvite() {   // 已登入、還沒有家庭、手上有
   const r = await authCall('POST', '/auth/join', { invite: v });
   if (r.status === 200) { clearInvite(); const m = await authCall('GET', '/auth/me'); if (m.status === 200) authState.household = m.body.household; showToast('已加入家庭：' + ((r.body.household && r.body.household.name) || '')); }
   else if (r.status === 0) { /* 離線：保留邀請，之後再試 */ }
-  else { clearInvite(); showToast(r.status === 403 && r.body && r.body.message === 'household full' ? '這個家庭人數已滿，請通知家屬升級方案' : '邀請連結已失效，請向家屬要新的連結，或輸入家庭密語'); }
+  else { clearInvite(); showToast(r.status === 403 && r.body && r.body.message === 'plan inactive' ? '這個家庭的訂閱已停止，請通知家屬重新訂閱' : r.status === 403 && r.body && r.body.message === 'household full' ? '這個家庭人數已滿，請通知家屬升級方案' : '邀請連結已失效，請向家屬要新的連結，或輸入家庭密語'); }
 }
 async function copyText(t, okMsg) {
   try { await navigator.clipboard.writeText(t); showToast(okMsg || '已複製'); return true; } catch(e) {}
@@ -3354,6 +3354,13 @@ async function regenToken() {
   if (r.status === 200 && r.body.token) { if (box) box.innerHTML = '新的家庭密語：<b style="font-size:20px;letter-spacing:3px;">' + esc(r.body.token) + '</b> <button onclick="copyText(' + escJs(r.body.token) + ',\'已複製家庭密語\')" style="font-size:12px;padding:4px 10px;border-radius:8px;border:1px solid var(--blue-m);color:var(--blue-m);background:white;cursor:pointer;">複製</button><div style="font-size:11px;color:var(--g500);margin-top:4px;">只顯示這一次。</div>'; showToast('已重新產生家庭密語'); }
   else showToast(r.body && r.body.message === 'managed by admin' ? '這個家庭的密語由系統管理員管理' : '重新產生失敗');
 }
+async function resubscribe() {
+  const sel = document.getElementById('resub-plan'), id = sel ? sel.value : (authState.plan && authState.plan.id);
+  const p = (authState.plans || []).find(x => x.id === id); if (!p) return;
+  if (!confirm('重新訂閱「' + p.name + '」NT$' + p.price + '／月？' + (authState.paymentMode === 'live' ? '' : '\n（示範：模擬訂閱）'))) return;
+  const r = await authCall('POST', '/auth/household/plan', { plan: id, confirm: true });
+  showToast(r.status === 200 ? '已重新訂閱' : r.status === 409 ? '目前成員數超過這個方案的上限' : '訂閱失敗'); await refreshAuth();
+}
 async function changePlanUi(id) {
   const p = (authState.plans || []).find(x => x.id === id); if (!p) return;
   if (authState.plan && authState.plan.id === id) return;
@@ -3362,10 +3369,21 @@ async function changePlanUi(id) {
   showToast(r.status === 200 ? '已變更方案' : r.status === 409 ? '目前成員數超過這個方案的上限，請先撤銷成員' : '變更失敗');
   await refreshAuth();
 }
+function entrySwitchHtml() {   // 家屬（管理者／僅查看）可以從這裡切到家屬介面；選擇會記在這支手機
+  const hh = authState.household; if (!hh || FAMILY_MODE || !['owner', 'family'].includes(hh.role)) return '';
+  return '<button onclick="goFamilyEntry()" style="margin-top:10px;width:100%;padding:10px;border-radius:11px;border:none;background:#2f855a;color:white;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">👨‍👩‍👧 切換到家屬介面（看照護總覽）</button>';
+}
 function manageHtml() {   // 管理者專用：方案、人數、邀請與家庭密語
   const hh = authState.household; if (!hh || hh.role !== 'owner') return '';
   const bs = 'font-size:12px;padding:8px 10px;border-radius:10px;cursor:pointer;font-family:var(--font);font-weight:800;';
   const p = authState.plan;
+  if (p && p.active === false) {   // 訂閱停止：只能重新訂閱（不能發邀請）
+    return '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--g200);"><div style="font-size:13px;font-weight:800;color:#C53030;">訂閱已停止</div>'
+      + '<div style="font-size:12px;color:var(--g600);margin-top:4px;line-height:1.7;">重新訂閱後，才能再加入新成員與發邀請連結。</div>'
+      + '<select id="resub-plan" style="margin-top:6px;font-size:12px;padding:6px;border-radius:8px;border:1px solid var(--g200);">' + (authState.plans || []).map(x => '<option value="' + x.id + '"' + (x.id === p.id ? ' selected' : '') + '>' + esc(x.name) + ' NT$' + x.price + '／月（' + (x.max == null ? '不限人數' : '最多 ' + x.max + ' 人') + '）</option>').join('') + '</select>'
+      + '<button onclick="resubscribe()" style="margin-top:8px;width:100%;padding:10px;border-radius:10px;border:none;background:var(--blue-m);color:white;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">重新訂閱</button>'
+      + '<button onclick="regenToken()" style="margin-top:8px;width:100%;padding:8px;border-radius:10px;border:2px solid var(--g200);background:white;color:var(--g700);font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);">重新產生家庭密語</button><div id="mg-box" style="margin-top:8px;font-size:13px;color:var(--g700);line-height:1.7;"></div></div>';
+  }
   let h = '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--g200);"><div style="font-size:13px;font-weight:800;color:var(--g700);">家庭方案與邀請</div>'
     + '<div style="font-size:12px;color:var(--g600);margin-top:4px;line-height:1.7;">' + (p ? '目前方案：<b>' + planLine(p) + '</b>' : '目前方案：未設定（人數不限）') + (authState.memberCount != null ? '｜成員 ' + authState.memberCount + (p && p.max != null ? '／' + p.max : '') + ' 人' : '') + '</div>';
   if (p && (authState.plans || []).length) h += '<select onchange="changePlanUi(this.value)" style="margin-top:6px;font-size:12px;padding:6px;border-radius:8px;border:1px solid var(--g200);">' + authState.plans.map(x => '<option value="' + x.id + '"' + (x.id === p.id ? ' selected' : '') + '>' + esc(x.name) + ' NT$' + x.price + '／月（' + (x.max == null ? '不限人數' : '最多 ' + x.max + ' 人') + '）</option>').join('') + '</select>';
@@ -3419,8 +3437,15 @@ function ovCreatedHtml(b) {
     + '<button onclick="shareInviteLine()" style="' + b + 'background:#06C755;color:white;">用 LINE 分享邀請連結</button>'
     + '<button onclick="copyInviteLink()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);">複製邀請連結</button>'
     + '<div style="font-size:11px;line-height:1.7;opacity:.88;margin-top:8px;">對方點邀請連結、用 LINE 登入，就會自動以「照顧者」身分加入，不需要輸入密語。只拿到密語的人也可以手動輸入。</div>'
-    + '<button onclick="finishCreated()" style="' + b + 'background:#2f855a;color:white;margin-top:18px;">進入銀安APP</button></div>';
+    + '<div style="margin-top:18px;background:rgba(255,255,255,.14);border-radius:14px;padding:14px;"><div style="font-weight:900;font-size:15px;text-align:center;">你也是這位長輩的照顧者嗎？</div>'
+    + '<div style="font-size:12px;line-height:1.7;opacity:.92;text-align:center;margin-top:4px;">照顧者會自己用銀安APP記錄；只想查看狀況的家屬，會進入家屬頁面。選擇後這支手機下次會直接開到這裡，之後可以隨時切換。</div>'
+    + '<button onclick="chooseEntry(\'caregiver\')" style="' + b + 'background:#2f855a;color:white;">是，我要自己記錄（進入銀安APP）</button>'
+    + '<button onclick="chooseEntry(\'family\')" style="' + b + 'background:white;color:#2b6cb0;">不是，我只要查看（進入家屬頁面）</button></div></div>';
 }
+function setEntry(v) { try { localStorage.setItem('yinan_entry', v); } catch(e) {} }
+function goFamilyEntry() { setEntry('family'); location.href = location.pathname + '?role=family'; }       // 家屬入口：查看照護總覽、管理成員
+function goCaregiverEntry() { setEntry('caregiver'); location.href = location.pathname; }                  // 銀安APP：照顧者記錄
+function chooseEntry(v) { if (v === 'family') goFamilyEntry(); else { setEntry('caregiver'); finishCreated(); } }
 function finishCreated() { ovView = null; createdInfo = null; loginOverlayOpen = false; renderLoginOverlay(); renderAuthCard(); }
 
 // ── 登入完成畫面：LINE 授權導回（尤其是 iOS 跳到 Safari）時，不需要任何長輩資料就能加入家庭、產生轉移碼 ──
@@ -3502,13 +3527,18 @@ function renderLoginOverlay() {
         : '<div style="font-size:11px;line-height:1.6;opacity:.85;margin-top:8px;">' + JOIN_CAREGIVER_HINT + '</div>')
       + '<button onclick="joinFromOverlay()" style="' + b + 'background:white;color:#2b6cb0;">加入家庭</button>'
       + (pendingInvite() ? '<div style="margin-top:10px;font-size:13px;text-align:center;">📩 正在用邀請連結加入…</div>' : '')
-      + '<div style="margin-top:16px;text-align:center;font-size:13px;line-height:1.8;opacity:.95;">還沒有家庭密語？<a href="#" onclick="openCreateFamily();return false;" style="color:white;font-weight:900;text-decoration:underline;">建立我的家庭</a><div style="font-size:11px;opacity:.85;">看護／居服員請向家屬索取家庭密語或邀請連結</div></div>';
+      + '<div style="margin-top:16px;text-align:center;font-size:13px;line-height:1.8;opacity:.95;">還沒有家庭密語？<a href="#" onclick="openCreateFamily();return false;" style="color:white;font-weight:900;text-decoration:underline;">建立我的家庭</a><div style="font-size:11px;opacity:.85;">看護／居服員請向家屬索取家庭密語或邀請連結</div>'
+      + (FAMILY_MODE ? '<div style="margin-top:12px;font-size:12px;"><a href="#" onclick="goCaregiverEntry();return false;" style="color:#BEE3F8;text-decoration:underline;">我是照顧者，回銀安APP</a></div>' : '<div style="margin-top:12px;font-size:12px;"><a href="#" onclick="goFamilyEntry();return false;" style="color:#BEE3F8;text-decoration:underline;">我是家屬（管理者）：前往家屬入口，用家庭密語加入</a></div>') + '</div>';
   } else {
-    h += '<div style="background:rgba(255,255,255,.14);border-radius:14px;padding:14px;margin-top:6px;font-size:13px;line-height:1.7;">如果你平常用的是<b>主畫面上的銀安 App</b>：按下面的按鈕產生轉移碼，再到主畫面 App →設定→個人登入輸入。</div>'
+    if (authState.plan && authState.plan.active === false && authState.household.role === 'owner') {   // 訂閱停止：管理者重新加入後，直接在這裡提醒並可重新訂閱
+      h += '<div style="background:rgba(254,215,215,.95);color:#9B2C2C;border-radius:14px;padding:12px 14px;margin-top:6px;font-size:13px;line-height:1.7;">⚠️ 這個家庭的訂閱已停止（最後一位管理者曾退出）。現有成員可以繼續使用，但不能再加入新成員或發邀請連結。</div>'
+        + '<button onclick="resubscribe()" style="' + b + 'background:white;color:#2b6cb0;">重新訂閱（' + esc(authState.plan.name) + ' NT$' + authState.plan.price + '／月）</button>';
+    }
+    if (!FAMILY_MODE) h += '<div style="background:rgba(255,255,255,.14);border-radius:14px;padding:14px;margin-top:6px;font-size:13px;line-height:1.7;">如果你平常用的是<b>主畫面上的銀安 App</b>：按下面的按鈕產生轉移碼，再到主畫面 App →設定→個人登入輸入。</div>'
       + '<button onclick="showTransferCode(\'ov-transfer-box\')" style="' + b + 'background:#06C755;color:white;">產生轉移碼</button>'
       + '<div id="ov-transfer-box" style="margin-top:12px;text-align:center;line-height:1.8;"></div>';
   }
-  if (!forced) h += '<button onclick="closeLoginOverlay()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);">' + (authState.household ? '進入銀安APP' : '直接在瀏覽器使用') + '</button>';
+  if (!forced) h += '<button onclick="closeLoginOverlay()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);">' + (authState.household ? (FAMILY_MODE ? '進入家屬頁面' : '進入銀安APP') : '直接在瀏覽器使用') + '</button>';
   if (forced) h += sos;
   h += legalLinks('#BEE3F8') + '</div>';
   ov.innerHTML = h;
@@ -3520,7 +3550,7 @@ function joinPayload(token, ownerCode) {
   if (ownerCode) return { token, role: 'owner', ownerCode };
   return { token, role: authState.ownerCodeRequired ? 'family' : 'owner' };   // 後端沒要求邀請碼時，家屬入口直接成為管理者
 }
-function joinErrMsg(r) { return (r.status === 403 && r.body && r.body.message === 'household full') ? '這個家庭人數已滿，請通知家屬升級方案' : r.status === 401 ? '家庭密語不正確（請確認英文大小寫）' : (r.status === 403 && r.body && r.body.message === 'owner code invalid') ? '管理者邀請碼不正確（沒有邀請碼的話，欄位留空就會以「家屬」身分加入，只能查看）' : r.status === 409 ? '你已經加入另一個家庭' : '加入失敗，請稍後再試'; }
+function joinErrMsg(r) { return (r.status === 403 && r.body && r.body.message === 'plan inactive') ? '這個家庭的訂閱已停止，請通知家屬從家屬入口登入並重新訂閱' : (r.status === 403 && r.body && r.body.message === 'household full') ? '這個家庭人數已滿，請通知家屬升級方案' : r.status === 401 ? '家庭密語不正確（請確認英文大小寫）' : (r.status === 403 && r.body && r.body.message === 'owner code invalid') ? '管理者邀請碼不正確（沒有邀請碼的話，欄位留空就會以「家屬」身分加入，只能查看）' : r.status === 409 ? '你已經加入另一個家庭' : '加入失敗，請稍後再試'; }
 async function joinHousehold(fromGate) {
   const inp = document.getElementById(fromGate ? 'fg-token' : 'join-token-input');
   const v = ((inp && inp.value) || '').trim();
@@ -3568,7 +3598,7 @@ function renderAuthCard() {
   if (!authState.enabled) { box.style.display = 'none'; return; }
   box.style.display = 'block';
   const btn = 'padding:10px;border-radius:11px;border:none;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);';
-  let h = '<div style="font-size:15px;font-weight:800;color:var(--g700);">🪪 個人登入（LINE）</div>';
+  let h = '';
   if (!authState.user) {
     h += '<div style="font-size:12px;color:var(--g500);margin-top:2px;line-height:1.6;">用自己的 LINE 帳號登入，系統會記得你是誰、是什麼角色，管理者可以隨時調整或撤銷。緊急求助（SOS／119）不需要登入。</div>'
       + '<button onclick="startLineLogin()" style="' + btn + 'margin-top:10px;width:100%;background:#06C755;color:white;">使用 LINE 登入</button>'
@@ -3595,15 +3625,22 @@ function renderAuthCard() {
       });
       h += '<div style="font-size:11px;color:var(--g500);margin-top:8px;line-height:1.6;">想換管理者：先把對方設為「家屬（管理者）」，再請對方調整你的角色。自己的角色不能自己改，至少要保留一位管理者。</div>';
     }
-    h += manageHtml();
+    h += entrySwitchHtml() + manageHtml();
     h += '<button onclick="showTransferCode()" style="' + btn + 'margin-top:10px;width:100%;background:white;color:var(--blue-m);border:2px solid var(--blue-m);">產生轉移碼（帶到主畫面 App）</button><div id="transfer-box" style="margin-top:8px;font-size:14px;color:var(--g700);line-height:1.6;"></div>';
     h += '<button onclick="lineLogout()" style="' + btn + 'margin-top:10px;width:100%;background:white;color:var(--g700);border:2px solid var(--g200);">登出</button>';
   }
   h += legalLinks('var(--blue-m)');
-  box.innerHTML = h;
+  const stopped = !!(authState.plan && authState.plan.active === false && authState.household && authState.household.role === 'owner');   // 訂閱停止的警示只給管理者看
+  if (stopped) h = '<div style="background:#FFF5F5;border:1px solid #FEB2B2;border-radius:10px;padding:10px;font-size:12px;color:#C53030;line-height:1.7;margin-bottom:8px;">⚠️ 這個家庭的訂閱已停止（最後一位管理者已退出）。現有成員可以繼續使用，但不能再加入新成員或發邀請連結。請在下方重新訂閱。</div>' + h;
+  const open = authCardOpen === null ? (!authState.user || !authState.household || stopped) : authCardOpen;   // 沒登入或還沒有家庭時展開；已經登入就收合，畫面才不會太長
+  const sum = authState.user ? '已登入：' + esc(authState.user.name || '') + (authState.household ? '｜' + esc(ROLE_LABEL[authState.household.role] || '') : '｜尚未加入家庭') + (stopped ? '｜⚠️ 訂閱已停止' : '') : '尚未登入';
+  box.innerHTML = '<div id="auth-card-head" onclick="toggleAuthCard()" style="display:flex;align-items:center;gap:8px;cursor:pointer;"><div style="flex:1;min-width:0;"><div style="font-size:15px;font-weight:800;color:var(--g700);">🪪 個人登入（LINE）</div><div style="font-size:12px;color:var(--g500);margin-top:2px;">' + sum + '</div></div><div style="font-size:18px;color:var(--g500);">' + (open ? '▾' : '▸') + '</div></div>'
+    + '<div id="auth-card-body" style="display:' + (open ? 'block' : 'none') + ';margin-top:8px;">' + h + '</div>';
 }
+let authCardOpen = null;
+function toggleAuthCard() { const cur = authCardOpen === null ? (!authState.user || !authState.household) : authCardOpen; authCardOpen = !cur; renderAuthCard(); }
 const _renderAuthCard = renderAuthCard;
-renderAuthCard = function () { _renderAuthCard(); renderLoginOverlay(); };
+renderAuthCard = function () { _renderAuthCard(); renderLoginOverlay(); if (typeof syncTokenLock === 'function') syncTokenLock(); };
 
 // 把使用者輸入放進 innerHTML 前先跳脫，避免被注入程式碼
 function esc(v) {
@@ -3693,7 +3730,9 @@ async function checkServer() {
       }
       const localMeds = dbLoad().meds;   // 用藥清單：伺服器上沒有時，保留本機的並補傳
       const serverMeds = JSON.stringify((sd && Array.isArray(sd.meds)) ? sd.meds : []);
+      let keepLocalProfile = false; try { keepLocalProfile = !FAMILY_MODE && !!localProfile && localStorage.getItem('yinan_profile_dirty') === '1'; } catch(e) {}
       if (sd && !(serverEmpty && localHas)) {
+        if (keepLocalProfile) sd.profile = localProfile;   // 本機剛修改的評估還沒成功送上伺服器：保留本機的，不被伺服器的舊資料蓋掉
         if (Array.isArray(localMeds) && !(Array.isArray(sd.meds) && sd.meds.length)) sd.meds = localMeds;
         localStorage.setItem(DB_KEY, JSON.stringify(sd));
         console.log('✅ 已從伺服器同步資料');
@@ -3701,6 +3740,7 @@ async function checkServer() {
       if (!FAMILY_MODE && Array.isArray(localMeds) && JSON.stringify(localMeds) !== serverMeds) {
         postToServer('/meds', { meds: localMeds });
       }
+      if (keepLocalProfile) postToServer('/profile', { ...localProfile, event: 'synced' }).then(ok => { if (ok) markProfileDirty(false); });
       // 伺服器上沒有個人檔案（例如建立檔案時還沒設定密語），但本機有 → 補傳上去，家屬端才看得到。
       // 用 synced 事件，不會像 completed 那樣清掉伺服器上的紀錄。
       if (!FAMILY_MODE && localProfile && !(sd && sd.profile)) {
@@ -3956,9 +3996,13 @@ function saveProfile() {
   if (conditions.includes('needs-care')) score += 2; if (conditions.includes('chronic')) score += 1;
   const risk = score <= 2 ? 'low' : score <= 5 ? 'mid' : 'high';
   window.userProfile = { name, age, mobility, conditions, score, risk };
+  // 同步更新手機上的「照護對象清單」：不然下次開啟選到這位對象時，會拿清單裡的舊資料再傳回伺服器，把剛改的蓋掉
+  if (careProfiles[activeProfileIdx]) careProfiles[activeProfileIdx] = window.userProfile; else { const i = careProfiles.findIndex(p => p && p.name === name); if (i >= 0) careProfiles[i] = window.userProfile; }
+  saveCareProfiles();
   dbSet('profile', window.userProfile);
   dbPush('assessment_logs', { ...window.userProfile, event: 'updated' });
-  postToServer('/profile', { ...window.userProfile, event: 'updated' });
+  markProfileDirty(true);   // 還沒確認伺服器收到前，不讓伺服器上的舊資料蓋掉這次修改
+  postToServer('/profile', { ...window.userProfile, event: 'updated' }).then(ok => { if (ok) markProfileDirty(false); });
   applyProfile(window.userProfile);
   showToast(t('assessment_updated_saved_toast'));
   goBack();
@@ -5385,6 +5429,7 @@ function selectProfile(idx) {
 }
 
 // 使用者在這支手機刪掉的照護對象：記下名字，避免「從伺服器同步時又被補回來」
+function markProfileDirty(on) { try { if (on) localStorage.setItem('yinan_profile_dirty', '1'); else localStorage.removeItem('yinan_profile_dirty'); } catch(e) {} }
 function dismissedProfiles() { try { return JSON.parse(localStorage.getItem('yinan_dismissed_profiles') || '[]'); } catch(e) { return []; } }
 function setDismissedProfiles(a) { try { localStorage.setItem('yinan_dismissed_profiles', JSON.stringify(a.slice(-30))); } catch(e) {} }
 function deleteProfile(e, idx) {
@@ -6226,7 +6271,7 @@ const LANGS = {
     token_save: "儲存並測試",
     token_clear: "清除",
     token_status_none: "尚未設定密語",
-    token_status_ok: "✅ 已連線",
+    token_status_ok: "🌐 已連線",
     token_status_wrong: "❌ 密語錯誤，或伺服器尚未設定",
     token_status_offline: "⚠️ 已設定密語，但目前連不上伺服器",
     offline_saved_toast: "⚠️ 離線中：已存本機，恢復網路後自動補發",
@@ -8633,7 +8678,7 @@ function startFamilyMode() {
     if (!el) return;
     if (id === 'assessment') el.classList.add('done'); else el.style.display = 'none';
   });
-  const sw = document.getElementById('fv-switch-btn'); if (sw) sw.style.display = 'none';
+  const sw = document.getElementById('fv-switch-btn'); if (sw) { sw.style.display = 'inline-block'; sw.textContent = '🏠 銀安APP'; sw.onclick = goCaregiverEntry; }   // 家屬介面也能一鍵回到銀安APP
   const lo = document.getElementById('fv-logout-btn'); if (lo) lo.style.display = 'inline-block';
   const ed = document.getElementById('fv-respite-edit'); if (ed) ed.style.display = 'none';
   if (!hasAuth()) { showFamilyGate(''); return; }
@@ -8683,7 +8728,17 @@ async function refreshFamilyInner(first) {
   }
   const p = dbLoad().profile;
   if (!serverOnline && !p) { showFamilyGate('目前連不上伺服器，請稍後再試'); return; }
-  if (!p) { showFamilyGate('伺服器上還沒有這位長輩的個人檔案。請請長輩（或照顧者）用自己的手機開啟銀安APP一次，會自動補傳，然後再重新整理這個頁面'); return; }
+  if (!p) {
+    if (getSession() && !authState.household) await refreshAuth();   // 登入資訊還沒載入完就先載入，才知道是不是管理者
+    const own = authState.household && authState.household.role === 'owner';
+    showFamilyGate(own ? '這個家庭還沒有照護對象。請把邀請連結傳給照顧者，由照顧者用銀安APP完成初評，這裡就會出現照護總覽。（你自己要記錄的話，可以點下面回銀安APP）' : '伺服器上還沒有這位長輩的個人檔案。請請長輩（或照顧者）用自己的手機開啟銀安APP一次，會自動補傳，然後再重新整理這個頁面');
+    // 已經用 LINE 加入家庭的人，不需要再看到「輸入家庭密語」
+    const mem = !!(authState.user && authState.household);
+    ['fg-token', 'fg-submit', 'fg-sub'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = mem ? 'none' : ''; });
+    const ib = document.getElementById('fg-invite-btn'); if (ib) ib.style.display = own ? 'block' : 'none';
+    const cb = document.getElementById('fg-app-btn'); if (cb) cb.style.display = own ? 'block' : 'none';
+    return;
+  }
   window.userProfile = p;
   const g = document.getElementById('family-gate'); if (g) g.style.display = 'none';
   renderFamilyView();
@@ -8958,7 +9013,15 @@ function onPageEnter(id) {
 
 let toastTimer;
 // ── 家庭密語：儲存 / 清除 / 狀態 ─────────────────
+function syncTokenLock() {   // 一個設定檔只用一組家庭密語：輸入後鎖定，按「清除」才會再出現輸入框
+  const has = !!getAppToken() || !!(authState.user && authState.household);   // 有舊密語、或已用 LINE 加入家庭：都算「已連到家庭」
+  const ed = document.getElementById('app-token-edit'), lk = document.getElementById('app-token-locked'), card = document.getElementById('token-card');
+  if (ed) ed.style.display = has ? 'none' : 'block';
+  if (lk) lk.style.display = has ? 'block' : 'none';
+  if (card) card.style.display = (has || !authState.enabled) ? 'block' : 'none';   // 登入功能啟用且還沒連到家庭時整張隱藏（加入家庭走登入畫面）
+}
 function refreshTokenStatus() {
+  syncTokenLock();
   const el = document.getElementById('app-token-status');
   if (!el) return;
   let key = 'token_status_none', color = 'var(--g500)';
@@ -8967,7 +9030,7 @@ function refreshTokenStatus() {
     else if (serverAuthFail) { key = 'token_status_wrong';   color = '#C53030'; }
     else                     { key = 'token_status_offline'; color = '#975A16'; }
   }
-  el.textContent = t(key);
+  el.textContent = t(key) + ((key === 'token_status_ok' && authState.household && authState.household.name) ? '｜' + authState.household.name : '');
   el.style.color = color;
 }
 
@@ -8979,16 +9042,39 @@ async function saveAppToken() {
   catch(e) { showToast(t('token_save_fail_toast')); return; }
   inp.value = '';
   tokenWarned = false;
+  syncTokenLock();
   await checkServer();
   showToast(serverOnline ? t('token_ok_toast') : t('token_wrong_toast'));
 }
 
-function clearAppToken() {
-  try { localStorage.removeItem(TOKEN_KEY); } catch(e) {}
-  serverOnline = false;
-  serverAuthFail = false;
-  updateServerBadge(false);
-  showToast(t('token_cleared_toast'));
+// 刪除這支手機上的照護資料（個人檔案、聯絡人、紀錄快取、舊密語、尚未送出的暫存）。語言與 LINE 登入憑證保留。
+function wipeLocalCareData() {
+  try {
+    const exact = ['yinan_db', 'yinan_profiles', 'yinan_dismissed_profiles', 'yinan_profile_dirty', 'yinan_entry', 'yinan_app_token', 'yinan_pending_notify', 'yinan_last_gps', 'yinan_auth_me', 'yinan_pending_invite'];
+    const prefix = ['yinan_contacts_', 'yinan_journals_', 'yinan_alertlog_'];
+    const del = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && (exact.includes(k) || prefix.some(p => k.startsWith(p)))) del.push(k); }
+    del.forEach(k => localStorage.removeItem(k));
+  } catch(e) {}
+}
+// 清除家庭密語＝退出這個家庭：LINE 登入保留；手機上的照護資料刪除；回到「登入／加入家庭」畫面，重新加入後從伺服器帶回資料
+async function clearAppToken() {
+  const inHH = !!(authState.user && authState.household), isOwner = inHH && authState.household.role === 'owner';
+  let unsent = false; try { unsent = (typeof loadPending === 'function' && loadPending().length > 0) || localStorage.getItem('yinan_profile_dirty') === '1'; } catch(e) {}
+  let msg = '清除家庭密語＝退出這個家庭。\n\n• 這支手機上的照護資料（個人檔案、聯絡人、紀錄）會被刪除\n• 家庭的資料仍保留在伺服器，重新加入時會自動帶回來\n• 之後要輸入家庭密語或用邀請連結重新加入';
+  if (unsent) msg += '\n\n⚠️ 這支手機還有尚未送出的資料（通知或剛修改的評估），刪除後就無法補發。';
+  if (isOwner) msg += '\n\n你是管理者：如果你是最後一位管理者，這個家庭的訂閱會停用（現有成員仍可使用，但不能再加人或發邀請），需要家屬從家屬入口登入後重新訂閱。';
+  if (isOwner) {   // 管理者：先警示告知，再讓管理者自己手動按第二次才真的退出
+    if (!confirm('⚠️ 你是這個家庭的管理者，請先確認：\n\n' + (msg.split('\n\n你是管理者：')[1] || '') + '\n\n其他家人需要的話，可以先到「成員」把別人升為管理者。\n\n按「確定」進入最後確認。')) return;
+    if (!confirm('最後確認：真的要退出這個家庭嗎？\n按「確定」就會立刻退出，並刪除這支手機上的照護資料。')) return;
+  } else if (!confirm(msg)) return;
+  if (inHH) {
+    const r = await authCall('POST', '/auth/leave', { confirm: true });
+    if (r.status !== 200) { showToast('退出失敗，請確認網路後再試（資料沒有被刪除）'); return; }
+  }
+  wipeLocalCareData();
+  try { sessionStorage.setItem('yinan_open_join', '1'); } catch(e) {}
+  showToast('已退出家庭，正在回到加入家庭畫面');
+  setTimeout(() => location.replace(location.pathname), 700);
 }
 
 // ════════════════════════════════════════
