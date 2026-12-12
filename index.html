@@ -1704,7 +1704,7 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
 
         <!-- 家庭連線：有家庭密語時只顯示連線狀態與「清除」；沒有密語時，登入功能啟用的話整張隱藏（加入家庭走登入畫面），沒啟用才顯示輸入框 -->
         <div id="token-card" class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);">
-          <div style="font-size:15px;font-weight:800;color:var(--g700);">🌐 家庭連線</div>
+          <div style="font-size:15px;font-weight:800;color:var(--g700);">🌐 家庭密語</div>
           <div id="app-token-edit">
             <div style="font-size:12px;color:var(--g500);margin-top:2px;line-height:1.6;" data-i18n="token_sub">輸入家人提供的密語，App 才能連到後端同步資料與發送通知。只會存在這支手機上。</div>
             <input class="ff-input" id="app-token-input" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
@@ -9064,12 +9064,14 @@ async function clearAppToken() {
   if (unsent) msg += '\n\n⚠️ 這支手機還有尚未送出的資料（通知或剛修改的評估），刪除後就無法補發。';
   if (isOwner) msg += '\n\n你是管理者：如果你是最後一位管理者，這個家庭的訂閱會停用（現有成員仍可使用，但不能再加人或發邀請），需要家屬從家屬入口登入後重新訂閱。';
   if (isOwner) {   // 管理者：先警示告知，再讓管理者自己手動按第二次才真的退出
-    if (!confirm('⚠️ 你是這個家庭的管理者，請先確認：\n\n' + (msg.split('\n\n你是管理者：')[1] || '') + '\n\n其他家人需要的話，可以先到「成員」把別人升為管理者。\n\n按「確定」進入最後確認。')) return;
+    if (!confirm('🚨 警告：你是管理者！\n\n你退出後，家庭訂閱會【立即停用】：\n❌ 不能再邀請新成員\n❌ 其他家人失去管理者\n\n要先到「成員」把別人升為管理者嗎？\n\n仍要退出，請按「確定」。')) return;
     if (!confirm('最後確認：真的要退出這個家庭嗎？\n按「確定」就會立刻退出，並刪除這支手機上的照護資料。')) return;
   } else if (!confirm(msg)) return;
   if (inHH) {
     const r = await authCall('POST', '/auth/leave', { confirm: true });
-    if (r.status !== 200) { showToast('退出失敗，請確認網路後再試（資料沒有被刪除）'); return; }
+    // 404「no household」＝伺服器端早已不在這個家庭（例如重複按），視為已退出，繼續清除本機資料
+    const already = r.status === 404 && r.body && r.body.message === 'no household';
+    if (r.status !== 200 && !already) { showToast('退出失敗（代碼 ' + r.status + '）。請確認網路，或確認後端已更新；資料沒有被刪除'); return; }
   }
   wipeLocalCareData();
   try { sessionStorage.setItem('yinan_open_join', '1'); } catch(e) {}
