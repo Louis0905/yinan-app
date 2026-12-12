@@ -3203,6 +3203,7 @@ async function refreshAuth() {
     else { const k = lsGet('yinan_auth_me'); if (k) { authState.user = k.u; authState.household = k.h; } }
   } else { authState.user = null; authState.household = null; lsSet('yinan_auth_me', null); }
   await tryPendingInvite();
+  resumeCreated();
   try { if (authState.plan && authState.plan.active === false && authState.household && authState.household.role === 'owner' && !sessionStorage.getItem('yinan_plan_warned')) { sessionStorage.setItem('yinan_plan_warned', '1'); showToast(FAMILY_MODE ? '⚠️ 這個家庭的訂閱已停止，請到「👥 成員」重新訂閱' : '⚠️ 這個家庭的訂閱已停止，請到設定頁重新訂閱'); } } catch(e) {}
   authState.members = null;
   if (authState.household && authState.household.role === 'owner' && authState.user) { const l = await authCall('GET', '/auth/members'); if (l.status === 200) authState.members = l.body.members; }
@@ -3347,15 +3348,17 @@ function manageHtml() {   // 管理者專用：方案、人數、邀請與家庭
 }
 function openCreateFamily() { ovView = 'plans'; loginOverlayOpen = true; renderLoginOverlay(); }
 function closeCreateFamily() { ovView = null; renderLoginOverlay(); }
-function pickPlan(id) { selPlan = id; renderLoginOverlay(); }
+let famNameDraft = '';
+function pickPlan(id) { const nm = document.getElementById('ov-family-name'); if (nm) famNameDraft = nm.value; selPlan = id; renderLoginOverlay(); }   // 換方案會重畫畫面，先把已輸入的家庭名稱留下來
 async function subscribeFamily() {
   const p = (authState.plans || []).find(x => x.id === selPlan); if (!p) return;
   if (!confirm('確認訂閱「' + p.name + '」？\nNT$' + p.price + '／月，' + (p.max == null ? '人數不限' : '最多 ' + p.max + ' 人（含你）') + (authState.paymentMode === 'live' ? '' : '\n\n（示範：模擬訂閱）'))) return;
   const nm = document.getElementById('ov-family-name');
   const r = await authCall('POST', '/auth/household/create', { plan: selPlan, confirm: true, name: ((nm && nm.value) || '').trim() });
   if (r.status !== 200 || !r.body.token) { showToast(r.status === 409 ? '你已經有家庭了' : r.status === 429 ? '操作太頻繁，請稍後再試' : '建立失敗，請稍後再試'); return; }
-  createdInfo = { token: r.body.token, name: r.body.household.name, plan: r.body.plan }; ovView = 'created'; clearInvite();
-  await refreshAuth(); renderLoginOverlay();
+  createdInfo = { token: r.body.token, name: r.body.household.name, plan: r.body.plan }; clearInvite(); famNameDraft = '';
+  try { localStorage.setItem('yinan_created_pending', JSON.stringify(createdInfo)); } catch(e) {}   // 密語先暫存，等初評填完才顯示（顯示後立刻清除）
+  await refreshAuth(); startFirstAssessment();
 }
 function ovPlansHtml(b) {
   const plans = authState.plans || [];
@@ -3368,7 +3371,7 @@ function ovPlansHtml(b) {
       + '<div style="font-size:20px;">' + (on ? '🔘' : '⚪') + '</div><div style="flex:1;"><div style="font-weight:900;font-size:16px;">' + esc(p.name) + '</div><div style="font-size:12px;opacity:.85;margin-top:2px;">' + (p.max == null ? '家庭人數不限' : '最多 ' + p.max + ' 人加入家庭（含你）') + '</div></div>'
       + '<div style="font-weight:900;font-size:18px;">NT$' + p.price + '<span style="font-size:11px;font-weight:700;">／月</span></div></div>';
   });
-  h += '<input class="ff-input" id="ov-family-name" autocomplete="off" maxlength="30" placeholder="家庭名稱（選填，例如：王家）" style="width:100%;box-sizing:border-box;margin-top:14px;">'
+  h += '<input class="ff-input" id="ov-family-name" autocomplete="off" maxlength="30" placeholder="家庭名稱（選填，例如：王家）" value="' + esc(famNameDraft) + '" style="width:100%;box-sizing:border-box;margin-top:14px;">'
     + (authState.paymentMode === 'live' ? '' : '<div style="font-size:11px;line-height:1.6;opacity:.85;margin-top:8px;">※ 示範：模擬訂閱。</div>')
     + '<button onclick="subscribeFamily()" style="' + b + 'background:white;color:#2b6cb0;margin-top:14px;">訂閱並建立家庭</button>'
     + '<button onclick="closeCreateFamily()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);">返回</button></div>';
@@ -3386,9 +3389,8 @@ function ovCreatedHtml(b) {
     + '<button onclick="shareInviteLine()" style="' + b + 'background:#06C755;color:white;">用 LINE 分享邀請連結</button>'
     + '<button onclick="copyInviteLink()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);">複製邀請連結</button>'
     + '<div style="font-size:11px;line-height:1.7;opacity:.88;margin-top:8px;">對方點邀請連結、用 LINE 登入，就會自動以「照顧者」身分加入，不需要輸入密語。只拿到密語的人也可以手動輸入。</div>'
-    + '<div style="margin-top:18px;background:rgba(255,255,255,.14);border-radius:14px;padding:14px;"><div style="font-weight:900;font-size:15px;text-align:center;">下一步：建立長輩資料</div>'
-    + '<div style="font-size:12px;line-height:1.7;opacity:.92;text-align:center;margin-top:4px;">先填一份簡短的初評（約 1 分鐘），完成後家人與照顧者才看得到長輩的資料。請先確認上面的家庭密語已經複製或分享。</div>'
-    + '<button onclick="startFirstAssessment()" style="' + b + 'background:white;color:#2b6cb0;">開始填寫初評 →</button></div>';
+    + '<div style="margin-top:18px;font-size:12px;line-height:1.7;opacity:.92;text-align:center;">長輩資料已建立。請確認密語已經複製或分享，按下一步後就不會再顯示。</div>'
+    + '<button onclick="continueAfterCreated()" style="' + b + 'background:white;color:#2b6cb0;">下一步 →</button></div>';
 }
 function setEntry(v) { try { localStorage.setItem('yinan_entry', v); } catch(e) {} }
 function goFamilyEntry() { setEntry('family'); location.href = location.pathname + '?role=family'; }       // 家屬入口：查看照護總覽、管理成員
@@ -3396,13 +3398,22 @@ function goCaregiverEntry() { setEntry('caregiver'); location.href = location.pa
 function startFirstAssessment() {   // 建立家庭後先填初評；填完才問「是否為照顧者」
   try { localStorage.setItem('yinan_need_entry', '1'); localStorage.removeItem('yinan_entry'); } catch(e) {}
   if (FAMILY_MODE) { location.href = location.pathname; return; }   // 在家屬入口建立的：先到銀安APP填初評
-  finishCreated();
+  ovView = null; loginOverlayOpen = false; renderLoginOverlay(); renderAuthCard();
   try { if (careProfiles.length === 0) addNewProfile(); } catch(e) {}   // 直接進入初評（先看到歡迎頁），不用再按「新增照護對象」
+}
+function loadPendingCreated() { if (createdInfo) return; try { const v = JSON.parse(localStorage.getItem('yinan_created_pending') || 'null'); if (v && v.token) createdInfo = v; } catch(e) {} }
+function continueAfterCreated() {   // 密語已看過：清掉暫存，接著問「是否為家庭照顧者」
+  try { localStorage.removeItem('yinan_created_pending'); } catch(e) {}
+  createdInfo = null; ovView = 'entry'; renderLoginOverlay();
+}
+function resumeCreated() {   // 初評已存好、卻還沒看過密語（中途關掉 APP）：回來時補顯示
+  try { if (localStorage.getItem('yinan_created_pending') && localStorage.getItem('yinan_need_entry') === '1' && authState.household && authState.household.role === 'owner' && careProfiles.length > 0) { loadPendingCreated(); ovView = 'created'; loginOverlayOpen = true; renderLoginOverlay(); } } catch(e) {}
 }
 function needEntryAsk() { let need = false; try { need = localStorage.getItem('yinan_need_entry') === '1'; } catch(e) {} return need && !!(authState.user && authState.household); }
 function maybeAskEntry() {   // 初評填完、進入APP時呼叫
   if (!needEntryAsk()) return;
-  ovView = 'entry'; loginOverlayOpen = true; renderLoginOverlay();
+  loadPendingCreated();
+  ovView = createdInfo ? 'created' : 'entry'; loginOverlayOpen = true; renderLoginOverlay();
 }
 function ovEntryHtml(b) {
   return '<div style="max-width:420px;margin:0 auto;color:white;padding-top:60px;"><div style="font-size:40px;text-align:center;">✅</div>'
@@ -9088,7 +9099,7 @@ async function saveAppToken() {
 // 刪除這支手機上的照護資料（個人檔案、聯絡人、紀錄快取、舊密語、尚未送出的暫存）。語言與 LINE 登入憑證保留。
 function wipeLocalCareData() {
   try {
-    const exact = ['yinan_db', 'yinan_profiles', 'yinan_dismissed_profiles', 'yinan_profile_dirty', 'yinan_entry', 'yinan_need_entry', 'yinan_app_token', 'yinan_pending_notify', 'yinan_last_gps', 'yinan_auth_me', 'yinan_pending_invite'];
+    const exact = ['yinan_db', 'yinan_profiles', 'yinan_dismissed_profiles', 'yinan_profile_dirty', 'yinan_entry', 'yinan_need_entry', 'yinan_created_pending', 'yinan_app_token', 'yinan_pending_notify', 'yinan_last_gps', 'yinan_auth_me', 'yinan_pending_invite'];
     const prefix = ['yinan_contacts_', 'yinan_journals_', 'yinan_alertlog_'];
     const del = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && (exact.includes(k) || prefix.some(p => k.startsWith(p)))) del.push(k); }
     del.forEach(k => localStorage.removeItem(k));
