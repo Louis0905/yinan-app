@@ -2211,7 +2211,7 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
       <div id="fv-respite" style="display:flex;flex-direction:column;gap:8px;margin-bottom:20px;"></div>
 
       <!-- 加入 Bot 好友 -->
-      <div style="background:white;border-radius:16px;padding:16px;box-shadow:0 2px 12px rgba(0,0,0,0.08);margin-bottom:20px;">
+      <div id="fv-bot-card" style="background:white;border-radius:16px;padding:16px;box-shadow:0 2px 12px rgba(0,0,0,0.08);margin-bottom:20px;">
         <div style="font-size:13px;font-weight:800;color:var(--g700);margin-bottom:10px;" data-i18n="join_bot">📲 加入銀安APP 通知 Bot</div>
         <div style="font-size:12px;color:var(--g500);margin-bottom:12px;line-height:1.7;" data-i18n="bot_add_friend_desc">
           加好友後可接收 SOS 緊急通知、壓力警示等即時訊息
@@ -2231,6 +2231,7 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
           <div style="font-size:11px;color:var(--g400);margin-top:6px;" data-i18n="qr_userid_hint">加好友後傳任何訊息，系統會回覆您的 User ID</div>
         </div>
       </div>
+      <div id="fv-manage-card" style="display:none;background:white;border-radius:16px;padding:4px 16px 16px;box-shadow:0 2px 12px rgba(0,0,0,0.08);margin-bottom:20px;"></div>
     </div>
   </div>
 </div>
@@ -3597,7 +3598,14 @@ const ROLE_LABEL = { owner: '家屬（管理者）', caregiver: '照顧者（看
 const JOIN_CAREGIVER_HINT = '你將以「照顧者（看護／居服員）」身分加入，可以記錄與設定。管理成員的權限屬於家屬，從家屬入口登入。';
 const JOIN_FAMILY_HINT_OPEN = '從家屬入口加入，會成為「家屬（管理者）」：可以看到誰用APP登入，也能調整角色或撤銷成員。';
 const JOIN_FAMILY_HINT = '有管理者邀請碼（由系統管理員提供給家屬）請填入，就能管理成員；沒有的話留空，會以「家屬」身分加入，只能查看。';
+function updateFvManage() {   // 家屬頁：已登入的管理者看到「家庭方案與邀請」；其他人不顯示
+  { const bc = document.getElementById('fv-bot-card'); if (bc) bc.style.display = (authState.user && authState.household) ? 'none' : ''; }   // 用 LINE 登入時登入流程已問過加好友，不重複顯示
+  const c = document.getElementById('fv-manage-card'); if (!c) return;
+  const html = (authState.user && authState.household && authState.household.role === 'owner') ? manageHtml() : '';
+  c.style.display = html ? 'block' : 'none'; c.innerHTML = html;
+}
 function renderAuthCard() {
+  updateFvManage();
   ['asmnt-login-link', 'profiles-login-link'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = (authState.enabled && !authState.user) ? (id === 'asmnt-login-link' ? 'block' : 'inline-block') : 'none'; });
   const fgo = document.getElementById('fg-owner-code'); if (fgo) fgo.style.display = authState.ownerCodeRequired ? 'block' : 'none';
   const mb = document.getElementById('fv-members-btn'); if (mb) mb.style.display = (authState.household && authState.household.role === 'owner') ? 'inline-block' : 'none';
@@ -8801,6 +8809,8 @@ async function refreshFamilyInner(first) {
   window.userProfile = p;
   const g = document.getElementById('family-gate'); if (g) g.style.display = 'none';
   renderFamilyView();
+  { const bc = document.getElementById('fv-bot-card'); if (bc) bc.style.display = (authState.user && authState.household) ? 'none' : ''; }
+  updateFvManage();   // 用 LINE 登入時登入流程已問過加好友，不再重複顯示
   const ov = document.getElementById('family-view-overlay'); if (ov) ov.style.display = 'flex';
   famBootDone();
 }
