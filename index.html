@@ -2174,12 +2174,12 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
           <div style="font-size:12px;color:rgba(255,255,255,0.7);font-weight:700;letter-spacing:1px;white-space:nowrap;" data-i18n="family_view">家屬視角</div>
           <div style="font-size:20px;font-weight:900;color:white;margin-top:2px;" id="fv-title" data-i18n="care_overview">照護總覽</div>
         </div>
-        <button id="fv-members-btn" onclick="openMembersPanel()" style="display:none;background:rgba(255,255,255,0.2);border:none;color:white;border-radius:20px;padding:7px 10px;white-space:nowrap;flex-shrink:0;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);">👥 成員</button>
         <button id="fv-logout-btn" onclick="familyLogout()" style="display:none;background:rgba(255,255,255,0.2);border:none;color:white;border-radius:20px;padding:7px 10px;white-space:nowrap;flex-shrink:0;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);">🚪 登出</button>
         <button id="fv-switch-btn" onclick="toggleRoleView()" style="background:rgba(255,255,255,0.2);border:none;color:white;border-radius:20px;padding:7px 10px;white-space:nowrap;flex-shrink:0;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);" data-i18n="caregiver_view">
           🏠 照顧者視角
         </button>
       </div>
+      <button id="fv-members-btn" onclick="openMembersPanel()" style="display:none;width:100%;margin-top:12px;background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.45);color:white;border-radius:14px;padding:10px;font-size:14px;font-weight:800;cursor:pointer;font-family:var(--font);">👥 家庭管理（成員、方案、邀請）</button>
       <!-- 狀態徽章列 -->
       <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;" id="fv-badges"></div>
     </div>
@@ -3452,7 +3452,7 @@ async function openMembersPanel() {
   if (!ov) { ov = document.createElement('div'); ov.id = 'members-overlay'; ov.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;'; document.body.appendChild(ov); }
   const list = authState.members || [];
   let h = '<div style="background:white;width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:20px;max-height:80vh;overflow:auto;box-sizing:border-box;">'
-    + '<div style="font-size:18px;font-weight:900;color:var(--g700);">👥 家庭成員</div>'
+    + '<div style="font-size:18px;font-weight:900;color:var(--g700);">👥 家庭管理</div>'
     + '<div style="font-size:12px;color:var(--g500);margin:4px 0 10px;line-height:1.6;">看護、居服員用銀安APP登入後會出現在這裡。可以調整角色，或撤銷（對方的登入會立即失效）。</div>';
   if (!authState.household || authState.household.role !== 'owner') h += '<div style="font-size:13px;color:var(--g600);">只有管理者可以管理成員。</div>';
   else if (!list.length) h += '<div style="font-size:13px;color:var(--g600);">目前還沒有成員。</div>';
@@ -3601,14 +3601,13 @@ const JOIN_FAMILY_HINT = '有管理者邀請碼（由系統管理員提供給家
 function updateFvManage() {   // 家屬頁：已登入的管理者看到「家庭方案與邀請」；其他人不顯示
   { const bc = document.getElementById('fv-bot-card'); if (bc) bc.style.display = (authState.user && authState.household) ? 'none' : ''; }   // 用 LINE 登入時登入流程已問過加好友，不重複顯示
   const c = document.getElementById('fv-manage-card'); if (!c) return;
-  const html = (authState.user && authState.household && authState.household.role === 'owner') ? manageHtml() : '';
-  c.style.display = html ? 'block' : 'none'; c.innerHTML = html;
+  c.style.display = 'none'; c.innerHTML = '';   // 方案與邀請已移到「👥 家庭管理」面板
 }
 function renderAuthCard() {
   updateFvManage();
   ['asmnt-login-link', 'profiles-login-link'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = (authState.enabled && !authState.user) ? (id === 'asmnt-login-link' ? 'block' : 'inline-block') : 'none'; });
   const fgo = document.getElementById('fg-owner-code'); if (fgo) fgo.style.display = authState.ownerCodeRequired ? 'block' : 'none';
-  const mb = document.getElementById('fv-members-btn'); if (mb) mb.style.display = (authState.household && authState.household.role === 'owner') ? 'inline-block' : 'none';
+  const mb = document.getElementById('fv-members-btn'); if (mb) mb.style.display = (authState.household && authState.household.role === 'owner') ? 'block' : 'none';
   const pst = document.getElementById('profiles-auth-status');
   if (pst) { pst.style.display = authState.user ? 'block' : 'none'; pst.textContent = authState.user ? '🪪 已登入：' + (authState.user.name || '') + (authState.household ? '｜' + (ROLE_LABEL[authState.household.role] || '') : '') : ''; }
   const lb = document.getElementById('fg-line-btn'); if (lb) lb.style.display = (authState.enabled && !authState.user) ? 'block' : 'none';
