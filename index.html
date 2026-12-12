@@ -1688,6 +1688,7 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
         </div>
       </div>
 
+      <div id="contacts-auto-note" style="display:none;margin:12px 22px 0;background:#F0FFF4;border:1px solid #9AE6B4;border-radius:12px;padding:10px 12px;font-size:12px;color:#276749;line-height:1.6;"></div>
       <!-- 說明 -->
       <div style="margin:12px 22px 0;background:#F0FFF4;border-radius:12px;padding:12px 14px;border-left:3px solid var(--green-m);">
         <div style="font-size:13px;color:var(--green);font-weight:800;margin-bottom:8px;" data-i18n="step1_title">📲 Step 1：讓家屬加 Bot 好友</div>
@@ -3198,7 +3199,7 @@ async function refreshAuth() {
   else { const k = lsGet('yinan_auth_cfg'); authState.enabled = !!(k && k.e); authState.requireLogin = !!(k && k.r); }
   if (getSession()) {
     const m = await authCall('GET', '/auth/me');
-    if (m.status === 200) { authState.user = m.body.user; authState.household = m.body.household; authState.plan = m.body.plan || null; authState.memberCount = m.body.memberCount == null ? null : m.body.memberCount; lsSet('yinan_auth_me', { u: m.body.user, h: m.body.household }); }
+    if (m.status === 200) { authState.user = m.body.user; authState.household = m.body.household; authState.plan = m.body.plan || null; authState.autoContacts = m.body.autoContacts || 0; authState.memberCount = m.body.memberCount == null ? null : m.body.memberCount; lsSet('yinan_auth_me', { u: m.body.user, h: m.body.household }); }
     else if (m.status === 401) { setSession(''); authState.user = null; authState.household = null; lsSet('yinan_auth_me', null); }
     else { const k = lsGet('yinan_auth_me'); if (k) { authState.user = k.u; authState.household = k.h; } }
   } else { authState.user = null; authState.household = null; lsSet('yinan_auth_me', null); }
@@ -4956,6 +4957,7 @@ function updateContactsCountBadge() {
 }
 
 function renderContactsList() {
+  try { const n = document.getElementById('contacts-auto-note'); if (n) { const c = authState && authState.autoContacts || 0; n.style.display = c > 0 ? 'block' : 'none'; n.textContent = '✅ 已用 LINE 登入的家屬（管理者／家屬）共 ' + c + ' 位，會自動收到通知，不用在這裡新增（需先加 Bot 好友）。這裡可以補充沒有登入 APP 的人。'; } } catch(e) {}
   const wrap = document.getElementById('contacts-list-wrap');
   if (!wrap) return;
   updateContactsCountBadge();
