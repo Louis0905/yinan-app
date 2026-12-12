@@ -3543,6 +3543,7 @@ function renderLoginOverlay() {
   }
   if (!forced) h += '<button onclick="closeLoginOverlay()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);">' + (authState.household ? (FAMILY_MODE ? '進入家屬頁面' : '進入銀安APP') : '直接在瀏覽器使用') + '</button>';
   if (forced) h += sos;
+  if (!authState.household) h += '<div style="margin-top:14px;text-align:center;font-size:13px;"><a href="#" id="ov-logout" onclick="ovLogout();return false;" style="color:#BEE3F8;text-decoration:underline;">登出，換一個 LINE 帳號</a></div>';
   h += legalLinks('#BEE3F8') + '</div>';
   ov.innerHTML = h;
 }
@@ -3576,6 +3577,12 @@ async function redeemTransferCode() {
   const r = await authCall('POST', '/auth/transfer/redeem', { code: v });
   if (r.status === 200 && r.body.session) { setSession(r.body.session); showToast('登入完成'); await refreshAuth(); }
   else showToast(r.body && r.body.message === 'expired' ? '轉移碼已過期，請回瀏覽器重新產生' : '轉移碼不正確，或已經用過（每組只能用一次）');
+}
+async function ovLogout() {
+  await authCall('POST', '/auth/logout', {});
+  setSession(''); authState.user = null; authState.household = null; authState.members = null; ovView = null; loginOverlayOpen = true;
+  renderLoginOverlay(); renderAuthCard();
+  showToast('已登出');
 }
 async function lineLogout() {
   if (!confirm('登出後這支手機將不再以個人身分連線，確定登出嗎？')) return;
