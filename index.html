@@ -328,57 +328,11 @@ html,body{height:100%;width:100%;font-family:var(--font);background:#0f1117;disp
 
 /* 套用 scalable class 到各元素（JS 初始化時加） */
 
-/* 小 */
-body.fs-small .med-n, body.fs-small .pi-n, body.fs-small .fc-t,
-body.fs-small .hb-title, body.fs-small .home-name, body.fs-small .sec-t,
-body.fs-small .plan-t, body.fs-small .tc-t, body.fs-small .cc-t { font-size: 13px !important; }
-body.fs-small .med-d, body.fs-small .pi-d, body.fs-small .fc-s,
-body.fs-small .hb-sub, body.fs-small .as-t, body.fs-small .sa-t { font-size: 11px !important; }
-body.fs-small .med-tag, body.fs-small .wb-y, body.fs-small .wb-n,
-body.fs-small .time-lbl { font-size: 11px !important; }
-body.fs-small .emo-btn .ef { font-size: 28px !important; }
-body.fs-small .sos-label { font-size: 24px !important; }
-body.fs-small .sos-sub { font-size: 11px !important; }
-
-/* 中（基準，明確 reset） */
-body.fs-medium .med-n, body.fs-medium .pi-n, body.fs-medium .fc-t,
-body.fs-medium .sec-t, body.fs-medium .plan-t,
-body.fs-medium .tc-t, body.fs-medium .cc-t { font-size: 14px !important; }
-body.fs-medium .hb-title { font-size: 21px !important; }
-body.fs-medium .home-name { font-size: 28px !important; }
-body.fs-medium .med-d, body.fs-medium .pi-d, body.fs-medium .fc-s,
-body.fs-medium .hb-sub { font-size: 13px !important; }
-body.fs-medium .med-tag, body.fs-medium .time-lbl { font-size: 13px !important; }
-body.fs-medium .emo-btn .ef { font-size: 33px !important; }
-body.fs-medium .sos-label { font-size: 29px !important; }
-
-/* 大 */
-body.fs-large .med-n, body.fs-large .pi-n, body.fs-large .fc-t,
-body.fs-large .sec-t, body.fs-large .plan-t,
-body.fs-large .tc-t, body.fs-large .cc-t { font-size: 17px !important; }
-body.fs-large .hb-title { font-size: 24px !important; }
-body.fs-large .home-name { font-size: 32px !important; }
-body.fs-large .med-d, body.fs-large .pi-d, body.fs-large .fc-s,
-body.fs-large .hb-sub { font-size: 15px !important; }
-body.fs-large .med-tag, body.fs-large .wb-y, body.fs-large .wb-n,
-body.fs-large .time-lbl { font-size: 14px !important; }
-body.fs-large .emo-btn .ef { font-size: 38px !important; }
-body.fs-large .sos-label { font-size: 34px !important; }
-body.fs-large .sos-sub { font-size: 13px !important; }
-
-/* 特大 */
-body.fs-xlarge .med-n, body.fs-xlarge .pi-n, body.fs-xlarge .fc-t,
-body.fs-xlarge .sec-t, body.fs-xlarge .plan-t,
-body.fs-xlarge .tc-t, body.fs-xlarge .cc-t { font-size: 20px !important; }
-body.fs-xlarge .hb-title { font-size: 26px !important; }
-body.fs-xlarge .home-name { font-size: 34px !important; }
-body.fs-xlarge .med-d, body.fs-xlarge .pi-d, body.fs-xlarge .fc-s,
-body.fs-xlarge .hb-sub { font-size: 17px !important; }
-body.fs-xlarge .med-tag, body.fs-xlarge .wb-y, body.fs-xlarge .wb-n,
-body.fs-xlarge .time-lbl { font-size: 16px !important; }
-body.fs-xlarge .emo-btn .ef { font-size: 42px !important; }
-body.fs-xlarge .sos-label { font-size: 38px !important; }
-body.fs-xlarge .sos-sub { font-size: 14px !important; }
+/* 字體大小：頁面內容整塊縮放（頁面裡大量是寫死的行內字級，只改少數 class 會有很多地方沒反應） */
+body.fs-small .page > *{zoom:.9;}
+body.fs-medium .page > *{zoom:1;}
+body.fs-large .page > *{zoom:1.1;}
+body.fs-xlarge .page > *{zoom:1.18;}
 
 .fs-btn{flex:1;padding:9px;border-radius:10px;border:2px solid var(--g200);background:var(--g50);font-size:13px;font-weight:700;color:var(--g500);cursor:pointer;font-family:var(--font);transition:all 0.15s;}
 .fs-btn.fs-active{border-color:var(--blue-m);background:var(--blue-l);color:var(--blue-m);}
@@ -718,8 +672,8 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
 .trend-card{background:var(--white);border-radius:16px;margin:0 22px 10px;padding:15px;box-shadow:var(--sh);}
 .tc-t{font-size:13px;font-weight:800;color:var(--g700);margin-bottom:11px;}
 .td-row{display:flex;gap:5px;}
-.td-g2{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;}
-.td-b{width:33px;height:33px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.td-g2{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;}
+.td-b{width:33px;max-width:100%;aspect-ratio:1;height:auto;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;}
 .td-bg{background:var(--green-l);}.td-by{background:#FFFFF0;}.td-br{background:var(--red-l);}
 .td-l{font-size:9px;color:var(--g400);font-weight:600;}
 .alert-strip{margin:0 22px 20px;background:var(--red-l);border-left:4px solid var(--red);
@@ -729,7 +683,7 @@ body.fs-xlarge .sos-sub { font-size: 14px !important; }
 /* ════ RESPITE ════ */
 .week-scroll{display:flex;gap:6px;padding:12px 22px 6px;overflow-x:auto;-webkit-overflow-scrolling:touch;}
 .week-scroll::-webkit-scrollbar{display:none;}
-.w-d{flex-shrink:0;width:44px;background:var(--white);border-radius:11px;padding:9px 3px;text-align:center;box-shadow:var(--sh);}
+.w-d{flex:1 1 0;min-width:0;width:auto;background:var(--white);border-radius:11px;padding:9px 3px;text-align:center;box-shadow:var(--sh);}
 .w-d.has{border-top:3px solid var(--orange);}
 .w-d.selected-day{background:var(--orange);border-top:3px solid var(--orange);}
 .w-d.selected-day .wd-l{color:rgba(255,255,255,0.8);}
@@ -1656,7 +1610,7 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
           <div><div class="hb-title" data-i18n="settings_title">⚙️ 設定</div><div class="hb-sub" data-i18n="settings_sub">個人化調整</div></div>
         </div>
       </div>
-      <div style="padding:14px 22px 24px;display:flex;flex-direction:column;gap:10px;">
+      <div class="set-body" style="padding:14px 22px 24px;display:flex;flex-direction:column;gap:10px;">
 
         <!-- 深色模式 -->
         <div class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);display:flex;align-items:center;justify-content:space-between;">
@@ -2212,21 +2166,21 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
     <button id="fg-submit" onclick="familyGateSubmit()" style="margin-top:12px;width:100%;padding:14px;border-radius:14px;background:white;color:#2b6cb0;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);">進入</button>
     <button id="fg-line-btn" onclick="startLineLogin()" style="display:none;margin-top:10px;width:100%;padding:14px;border-radius:14px;background:#06C755;color:white;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);">用 LINE 登入</button>
     <button id="fg-invite-btn" onclick="shareInviteLine()" style="display:none;margin-top:10px;width:100%;padding:14px;border-radius:14px;background:#06C755;color:white;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);">用 LINE 分享邀請連結給照顧者</button>
-    <button id="fg-app-btn" onclick="goCaregiverEntry()" style="display:none;margin-top:10px;width:100%;padding:14px;border-radius:14px;background:transparent;color:white;border:2px solid rgba(255,255,255,.6);font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);">🏠 我自己要記錄，回銀安APP</button>
-    <div id="fg-msg" style="font-size:13px;font-weight:700;color:#FED7D7;text-align:center;margin-top:14px;min-height:20px;line-height:1.6;"></div>
+    <a id="fg-app-btn" onclick="goCaregiverEntry()" style="display:none;margin-top:18px;text-align:center;color:rgba(255,255,255,.75);font-size:12px;text-decoration:underline;cursor:pointer;">選錯了？改用銀安APP</a>
+    <div id="fg-msg" style="white-space:pre-line;font-size:13px;font-weight:700;color:#FED7D7;text-align:center;margin-top:14px;min-height:20px;line-height:1.6;"></div>
   </div>
 
   <!-- ── 家屬視角 Overlay ── -->
   <div id="family-view-overlay" style="position:absolute;inset:0;z-index:800;display:none;flex-direction:column;background:#f0f4ff;border-radius:44px;overflow:hidden;">
     <div style="background:linear-gradient(135deg,#1a365d,#2b6cb0 60%,#4299e1);padding:52px 22px 20px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <div>
-          <div style="font-size:12px;color:rgba(255,255,255,0.7);font-weight:700;letter-spacing:1px;" data-i18n="family_view">家屬視角</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <div style="min-width:0;margin-right:auto;">
+          <div style="font-size:12px;color:rgba(255,255,255,0.7);font-weight:700;letter-spacing:1px;white-space:nowrap;" data-i18n="family_view">家屬視角</div>
           <div style="font-size:20px;font-weight:900;color:white;margin-top:2px;" id="fv-title" data-i18n="care_overview">照護總覽</div>
         </div>
-        <button id="fv-members-btn" onclick="openMembersPanel()" style="display:none;background:rgba(255,255,255,0.2);border:none;color:white;border-radius:20px;padding:7px 14px;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);">👥 成員</button>
-        <button id="fv-logout-btn" onclick="familyLogout()" style="display:none;background:rgba(255,255,255,0.2);border:none;color:white;border-radius:20px;padding:7px 14px;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);">🚪 登出</button>
-        <button id="fv-switch-btn" onclick="toggleRoleView()" style="background:rgba(255,255,255,0.2);border:none;color:white;border-radius:20px;padding:7px 14px;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);" data-i18n="caregiver_view">
+        <button id="fv-members-btn" onclick="openMembersPanel()" style="display:none;background:rgba(255,255,255,0.2);border:none;color:white;border-radius:20px;padding:7px 10px;white-space:nowrap;flex-shrink:0;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);">👥 成員</button>
+        <button id="fv-logout-btn" onclick="familyLogout()" style="display:none;background:rgba(255,255,255,0.2);border:none;color:white;border-radius:20px;padding:7px 10px;white-space:nowrap;flex-shrink:0;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);">🚪 登出</button>
+        <button id="fv-switch-btn" onclick="toggleRoleView()" style="background:rgba(255,255,255,0.2);border:none;color:white;border-radius:20px;padding:7px 10px;white-space:nowrap;flex-shrink:0;font-size:12px;font-weight:800;cursor:pointer;font-family:var(--font);" data-i18n="caregiver_view">
           🏠 照顧者視角
         </button>
       </div>
@@ -2718,7 +2672,7 @@ function renderPlanList() {
   if (selectedDay === null) {
     title.textContent = t('all_week_plans');
   } else {
-    title.textContent = t('week_x_plans').replace('{day}', t('week_day_prefix') + DAY_LABELS[selectedDay]);
+    title.textContent = t('week_x_plans').replace('{day}', DAY_LABELS[selectedDay]);
   }
 
   list.innerHTML = '';
@@ -3437,15 +3391,35 @@ function ovCreatedHtml(b) {
     + '<button onclick="shareInviteLine()" style="' + b + 'background:#06C755;color:white;">用 LINE 分享邀請連結</button>'
     + '<button onclick="copyInviteLink()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);">複製邀請連結</button>'
     + '<div style="font-size:11px;line-height:1.7;opacity:.88;margin-top:8px;">對方點邀請連結、用 LINE 登入，就會自動以「照顧者」身分加入，不需要輸入密語。只拿到密語的人也可以手動輸入。</div>'
-    + '<div style="margin-top:18px;background:rgba(255,255,255,.14);border-radius:14px;padding:14px;"><div style="font-weight:900;font-size:15px;text-align:center;">你也是這位長輩的照顧者嗎？</div>'
-    + '<div style="font-size:12px;line-height:1.7;opacity:.92;text-align:center;margin-top:4px;">照顧者會自己用銀安APP記錄；只想查看狀況的家屬，會進入家屬頁面。選擇後這支手機下次會直接開到這裡，之後可以隨時切換。</div>'
-    + '<button onclick="chooseEntry(\'caregiver\')" style="' + b + 'background:#2f855a;color:white;">是，我要自己記錄（進入銀安APP）</button>'
-    + '<button onclick="chooseEntry(\'family\')" style="' + b + 'background:white;color:#2b6cb0;">不是，我只要查看（進入家屬頁面）</button></div></div>';
+    + '<div style="margin-top:18px;background:rgba(255,255,255,.14);border-radius:14px;padding:14px;"><div style="font-weight:900;font-size:15px;text-align:center;">下一步：建立長輩資料</div>'
+    + '<div style="font-size:12px;line-height:1.7;opacity:.92;text-align:center;margin-top:4px;">先填一份簡短的初評（約 1 分鐘），完成後家人與照顧者才看得到長輩的資料。請先確認上面的家庭密語已經複製或分享。</div>'
+    + '<button onclick="startFirstAssessment()" style="' + b + 'background:white;color:#2b6cb0;">開始填寫初評 →</button></div>';
 }
 function setEntry(v) { try { localStorage.setItem('yinan_entry', v); } catch(e) {} }
 function goFamilyEntry() { setEntry('family'); location.href = location.pathname + '?role=family'; }       // 家屬入口：查看照護總覽、管理成員
 function goCaregiverEntry() { setEntry('caregiver'); location.href = location.pathname; }                  // 銀安APP：照顧者記錄
-function chooseEntry(v) { if (v === 'family') goFamilyEntry(); else { setEntry('caregiver'); finishCreated(); } }
+function startFirstAssessment() {   // 建立家庭後先填初評；填完才問「是否為照顧者」
+  try { localStorage.setItem('yinan_need_entry', '1'); localStorage.removeItem('yinan_entry'); } catch(e) {}
+  if (FAMILY_MODE) { location.href = location.pathname; return; }   // 在家屬入口建立的：先到銀安APP填初評
+  finishCreated();
+}
+function maybeAskEntry() {   // 初評填完、進入APP時呼叫
+  let need = false; try { need = localStorage.getItem('yinan_need_entry') === '1'; } catch(e) {}
+  if (!need || !(authState.user && authState.household)) return;
+  ovView = 'entry'; loginOverlayOpen = true; renderLoginOverlay();
+}
+function ovEntryHtml(b) {
+  return '<div style="max-width:420px;margin:0 auto;color:white;padding-top:60px;"><div style="font-size:40px;text-align:center;">✅</div>'
+    + '<div style="font-size:20px;font-weight:900;text-align:center;margin-top:6px;">長輩資料建立完成</div>'
+    + '<div style="margin-top:24px;background:rgba(255,255,255,.14);border-radius:14px;padding:14px;"><div style="font-weight:900;font-size:15px;text-align:center;">是否為家庭照顧者呢？</div>'
+    + '<div style="font-size:12px;line-height:1.7;opacity:.92;text-align:center;margin-top:4px;">照顧者會自己用銀安APP記錄；只想查看狀況的家屬，會進入家屬頁面。選擇後這支手機下次會直接開到這裡，之後可以隨時切換。</div>'
+    + '<button onclick="chooseEntry(\'caregiver\')" style="' + b + 'background:#2f855a;color:white;">是，我要自己記錄（進入銀安APP）</button>'
+    + '<button onclick="chooseEntry(\'family\')" style="' + b + 'background:white;color:#2b6cb0;">不是，我只要查看（進入家屬頁面）</button></div></div>';
+}
+function chooseEntry(v) {
+  try { localStorage.removeItem('yinan_need_entry'); } catch(e) {}
+  if (v === 'family') { showToast('正在前往家屬頁面…'); setTimeout(goFamilyEntry, 900); } else { setEntry('caregiver'); finishCreated(); }
+}
 function finishCreated() { ovView = null; createdInfo = null; loginOverlayOpen = false; renderLoginOverlay(); renderAuthCard(); }
 
 // ── 登入完成畫面：LINE 授權導回（尤其是 iOS 跳到 Safari）時，不需要任何長輩資料就能加入家庭、產生轉移碼 ──
@@ -3493,12 +3467,29 @@ async function redeemFromOverlay() {
   if (r.status === 200 && r.body.session) { setSession(r.body.session); showToast('登入完成'); await refreshAuth(); }
   else showToast(r.body && r.body.message === 'expired' ? '轉移碼已過期，請回瀏覽器重新產生' : '轉移碼不正確，或已經用過（每組只能用一次）');
 }
+// 登入成功後停在「加入家庭／選方案」畫面，5 分鐘沒有任何操作就自動登出，回到 LINE 登入（顯示密語的完成畫面不計時，避免密語來不及複製）
+const OV_IDLE_MS = 300000;
+let ovLastAct = Date.now(), ovIdleTimer = null;
+function ovIdleActive() { return !!(document.getElementById('login-overlay') && authState.user && !authState.household && ovView !== 'created' && ovView !== 'entry'); }
+function ovTouch() { ovLastAct = Date.now(); }
+async function ovIdleCheck() {
+  if (!ovIdleActive()) return;
+  if (Date.now() - ovLastAct < OV_IDLE_MS) return;
+  await authCall('POST', '/auth/logout', {});
+  setSession(''); authState.user = null; authState.household = null; authState.members = null; ovView = null; loginOverlayOpen = true;
+  renderLoginOverlay(); renderAuthCard();
+  showToast('閒置超過 5 分鐘，已自動登出，請重新登入');
+}
+['click', 'input', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, ovTouch, true));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ovIdleCheck(); });
+setInterval(ovIdleCheck, 10000);
 function renderLoginOverlay() {
   let ov = document.getElementById('login-overlay');
+  if (ov && ovIdleActive() === false) ovLastAct = Date.now();
   if (!loginOverlayOpen && loginForced()) loginOverlayOpen = true;
   if (!loginOverlayOpen) { if (ov) ov.remove(); return; }
   const forced = loginForced();
-  const sos = '<a href="tel:119" style="display:block;margin-top:22px;text-align:center;color:#FED7D7;font-weight:800;font-size:15px;text-decoration:none;">🚨 緊急求助：撥打 119（不需登入）</a>';
+  const sos = '';   // 登入畫面不放 119：緊急時直接用手機撥號即可
   if (!ov) { ov = document.createElement('div'); ov.id = 'login-overlay'; ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:linear-gradient(160deg,#1a365d,#2b6cb0 60%,#4299e1);overflow:auto;padding:36px 24px;box-sizing:border-box;font-family:var(--font);'; document.body.appendChild(ov); }
   const b = 'width:100%;padding:14px;border-radius:14px;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);margin-top:10px;';
   if (!authState.user) {   // 還沒登入：新用戶不必先做評估問卷，從這裡直接登入
@@ -3515,6 +3506,7 @@ function renderLoginOverlay() {
     return;
   }
   if (ovView === 'created') { ov.innerHTML = ovCreatedHtml(b); return; }
+  if (ovView === 'entry' && authState.household) { ov.innerHTML = ovEntryHtml(b); return; }
   if (ovView === 'plans' && !authState.household) { ov.innerHTML = ovPlansHtml(b); return; }
   let h = '<div style="max-width:420px;margin:0 auto;color:white;"><div style="font-size:40px;text-align:center;">✅</div>'
     + '<div style="font-size:22px;font-weight:900;text-align:center;margin-top:6px;">LINE 登入成功</div>'
@@ -3527,7 +3519,7 @@ function renderLoginOverlay() {
         : '<div style="font-size:11px;line-height:1.6;opacity:.85;margin-top:8px;">' + JOIN_CAREGIVER_HINT + '</div>')
       + '<button onclick="joinFromOverlay()" style="' + b + 'background:white;color:#2b6cb0;">加入家庭</button>'
       + (pendingInvite() ? '<div style="margin-top:10px;font-size:13px;text-align:center;">📩 正在用邀請連結加入…</div>' : '')
-      + '<div style="margin-top:16px;text-align:center;font-size:13px;line-height:1.8;opacity:.95;">還沒有家庭密語？<a href="#" onclick="openCreateFamily();return false;" style="color:white;font-weight:900;text-decoration:underline;">建立我的家庭</a><div style="font-size:11px;opacity:.85;">看護／居服員請向家屬索取家庭密語或邀請連結</div>'
+      + (FAMILY_MODE ? '<div style="margin-top:16px;text-align:center;font-size:13px;line-height:1.8;opacity:.95;">請輸入家庭密語加入。</div>' : '<div style="margin-top:16px;text-align:center;font-size:13px;line-height:1.8;opacity:.95;">還沒有家庭密語？<a href="#" onclick="openCreateFamily();return false;" style="color:white;font-weight:900;text-decoration:underline;">建立我的家庭</a><div style="font-size:11px;opacity:.85;">看護／居服員請向家屬索取家庭密語或邀請連結</div>')
       + (FAMILY_MODE ? '<div style="margin-top:12px;font-size:12px;"><a href="#" onclick="goCaregiverEntry();return false;" style="color:#BEE3F8;text-decoration:underline;">我是照顧者，回銀安APP</a></div>' : '<div style="margin-top:12px;font-size:12px;"><a href="#" onclick="goFamilyEntry();return false;" style="color:#BEE3F8;text-decoration:underline;">我是家屬（管理者）：前往家屬入口，用家庭密語加入</a></div>') + '</div>';
   } else {
     if (authState.plan && authState.plan.active === false && authState.household.role === 'owner') {   // 訂閱停止：管理者重新加入後，直接在這裡提醒並可重新訂閱
@@ -4472,8 +4464,8 @@ function saveBP() {
     hrAlertEl.style.display = 'none';
   }
 
-  renderBPChart();
   dbPush('bp_logs', { sys, dia, hr: savedHr });
+  renderBPChart();
   const bpPosted = postToServer('/bp', { sys, dia, hr: savedHr, user: window.userProfile?.name, contacts: emergencyContacts });
   updateHomeCards();
 
@@ -4503,23 +4495,37 @@ function saveBP() {
 function renderBPChart() {
   const chart = document.getElementById('bp-chart');
   if (!chart) return;
-  if (bpLogs.length === 0) {
+  const N = planLimits().bpDays;
+  const ttl = document.querySelector('[data-i18n="bp_trend_title"]');
+  if (ttl) ttl.innerHTML = esc(t('bp_trend_title').replace(/\d+/, N)) + '<span>mmHg</span>';
+  const sub = document.querySelector('[data-i18n="report_sub"]'); if (sub) sub.textContent = t('report_sub').replace(/\d+/, N);
+  // 依方案顯示最近 N 天（每天取最後一筆）；沒有資料庫紀錄時沿用畫面上的暫存資料
+  const dk = d => `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+  const since = new Date(); since.setHours(0,0,0,0); since.setDate(since.getDate() - (N - 1));
+  const byDay = new Map();
+  ((dbLoad().bp_logs) || []).forEach(l => { if (!l || !l._ts) return; const d = new Date(l._ts); if (d >= since) byDay.set(dk(d), { d, sys: l.sys, dia: l.dia, hr: l.hr }); });
+  let rows = [...byDay.values()].sort((a, b) => a.d - b.d);
+  const todayK = dk(new Date()), wk = ['日','一','二','三','四','五','六'];
+  let list = rows.map(r => ({ date: dk(r.d) === todayK ? '今' : (N <= 7 ? wk[r.d.getDay()] : (r.d.getMonth()+1) + '/' + r.d.getDate()), sys: r.sys, dia: r.dia }));
+  if (!list.length) list = bpLogs.slice();
+  if (list.length === 0) {
     chart.innerHTML = `<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--g400);font-size:13px;flex-direction:column;gap:6px;padding:12px 0;"><span style="font-size:28px;">📊</span>${t('no_bp_records')}</div>`;
     return;
   }
   const maxSys = 180; const minSys = 40; const range = maxSys - minSys; // 收縮壓與舒張壓共用同一比例尺
   const maxH = 80;
   chart.innerHTML = '<div class="y-ax"><span>180</span><span>110</span><span>40</span></div>';
-  bpLogs.forEach(b => {
+  list.forEach((b, i) => {
     const isHigh = b.sys >= 140;
     const sysH = Math.max(4, Math.round(((b.sys - minSys) / range) * maxH));
     const diaH = Math.max(4, Math.round(((b.dia - minSys) / range) * maxH));
+    const showLbl = list.length <= 10 || b.date === '今' || i % 4 === 0;
     const col = document.createElement('div');
     col.className = 'bar-grp';
     col.innerHTML = `<div class="bar-pair">
       <div class="bar-sys${isHigh?'':' ok'}" style="height:${sysH}px"></div>
       <div class="bar-dia" style="height:${diaH}px"></div>
-    </div><div class="bar-d" style="${b.date==='今'?'color:var(--blue-m);font-weight:800':''}">${b.date==='今'?t('today_label'):b.date}</div>`;
+    </div><div class="bar-d" style="${b.date==='今'?'color:var(--blue-m);font-weight:800;':''}${list.length>10?'font-size:8px;white-space:nowrap;':''}">${showLbl ? (b.date==='今'?t('today_label'):b.date) : '&nbsp;'}</div>`;
     chart.appendChild(col);
   });
 }
@@ -4530,12 +4536,34 @@ function renderBPChart() {
 let stressCalYear = new Date().getFullYear();
 let stressCalMonth = new Date().getMonth();
 let stressLogMap = {}; // 'YYYY-MM-DD' → { emoji, level }
+// 方案決定可看的範圍：基本＝血壓 7 天／壓力本月；進階＝14 天／前 3 個月；無限＝31 天／前 12 個月。沒有方案（舊家庭、未登入）不設限。
+const PLAN_LIMITS = { basic: { bpDays: 7, stressBack: 0 }, plus: { bpDays: 14, stressBack: 3 }, pro: { bpDays: 31, stressBack: 12 } };
+function planLimits() { const id = authState && authState.plan && authState.plan.id; return PLAN_LIMITS[id] || PLAN_LIMITS.pro; }
+function stressMonthsBack(y, m) { const n = new Date(); return (n.getFullYear() - y) * 12 + (n.getMonth() - m); }
+function stressCalMove(dir) {
+  let y = stressCalYear, m = stressCalMonth + dir; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; }
+  const back = stressMonthsBack(y, m);
+  if (back < 0) return;
+  const lim = planLimits().stressBack;
+  if (back > lim) { showToast(lim === 0 ? '目前的方案只能看本月紀錄（進階方案可看前 3 個月、無限方案可看前 12 個月）' : '目前的方案最多只能看前 ' + lim + ' 個月（無限方案可看前 12 個月）'); return; }
+  stressCalYear = y; stressCalMonth = m; renderStressCalendar();
+}
+function stressCalPrev() { stressCalMove(-1); }
+function stressCalNext() { stressCalMove(1); }
 
 function renderStressCalendar() {
   const label = document.getElementById('stress-cal-label');
   const grid = document.getElementById('stress-calendar');
   if (!label || !grid) return;
+  const lim = planLimits().stressBack;
+  if (stressMonthsBack(stressCalYear, stressCalMonth) > lim) { stressCalYear = new Date().getFullYear(); stressCalMonth = new Date().getMonth(); }   // 方案降級後回到本月
+  try {   // 過去的紀錄也要顯示：從本機資料庫補進月曆（今天剛填的會保留）
+    ((dbLoad().stress_logs) || []).forEach(l => { if (!l || !l._ts) return; const d = new Date(l._ts); const k = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; stressLogMap[k] = { emoji: l.emoji, level: l.level, note: l.note || '' }; });
+  } catch(e) {}
   label.textContent = new Date(stressCalYear, stressCalMonth, 1).toLocaleDateString(localeCode(), {year:'numeric', month:'long'});
+  let hint = document.getElementById('stress-cal-hint');
+  if (!hint) { hint = document.createElement('div'); hint.id = 'stress-cal-hint'; hint.style.cssText = 'font-size:11px;color:var(--g400);text-align:center;margin-top:8px;'; grid.parentNode.insertBefore(hint, grid.nextSibling); }
+  hint.textContent = lim === 0 ? '目前方案：可查看本月' : '目前方案：可查看前 ' + lim + ' 個月';
   const firstDay = new Date(stressCalYear, stressCalMonth, 1);
   const lastDay = new Date(stressCalYear, stressCalMonth+1, 0);
   // Monday-first offset
@@ -5507,6 +5535,7 @@ function enterApp() {
   if (sbar) sbar.classList.remove('dark');
   updateAcctDisplay(); updateHomeCards();
   // 顯示介面切換按鈕
+  setTimeout(maybeAskEntry, 900);
   setTimeout(() => showToast(t('added_care_list_toast').replace('{name}', trName(window.userProfile?.name))), 600);
 }
 
@@ -5598,9 +5627,14 @@ function setFontSize(size) {
   ['small','medium','large','xlarge'].forEach(s => document.body.classList.remove('fs-'+s));
   document.body.classList.add('fs-' + size);
   currentFontSize = size;
+  try { localStorage.setItem('yinan_fontsize', size); } catch(e) {}
   document.querySelectorAll('.fs-btn').forEach(b => b.classList.toggle('fs-active', b.id === 'fs-'+size));
   showToast(t('font_size_toast').replace('{size}', {small:t('font_small'),medium:t('font_medium'),large:t('font_large'),xlarge:t('font_xlarge')}[size]));
 }
+
+(function restoreFontSize() {   // 記住上次選的字體大小
+  try { const z = localStorage.getItem('yinan_fontsize'); if (z && ['small','medium','large','xlarge'].includes(z)) { document.body.classList.add('fs-' + z); currentFontSize = z; document.querySelectorAll('.fs-btn').forEach(x => x.classList.toggle('fs-active', x.id === 'fs-' + z)); } } catch(e) {}
+})();
 
 // ════════════════════════════════════════
 // 👨‍👩‍👧 家屬儀表板
@@ -8731,7 +8765,7 @@ async function refreshFamilyInner(first) {
   if (!p) {
     if (getSession() && !authState.household) await refreshAuth();   // 登入資訊還沒載入完就先載入，才知道是不是管理者
     const own = authState.household && authState.household.role === 'owner';
-    showFamilyGate(own ? '這個家庭還沒有照護對象。請把邀請連結傳給照顧者，由照顧者用銀安APP完成初評，這裡就會出現照護總覽。（你自己要記錄的話，可以點下面回銀安APP）' : '伺服器上還沒有這位長輩的個人檔案。請請長輩（或照顧者）用自己的手機開啟銀安APP一次，會自動補傳，然後再重新整理這個頁面');
+    showFamilyGate(own ? '這個家庭還沒有長輩的資料，所以暫時沒有東西可以看。\n把邀請連結傳給照顧者，由照顧者建立長輩資料。\n建立後，這裡就會出現照護總覽。' : '伺服器上還沒有這位長輩的個人檔案。請請長輩（或照顧者）用自己的手機開啟銀安APP一次，會自動補傳，然後再重新整理這個頁面');
     // 已經用 LINE 加入家庭的人，不需要再看到「輸入家庭密語」
     const mem = !!(authState.user && authState.household);
     ['fg-token', 'fg-submit', 'fg-sub'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = mem ? 'none' : ''; });
@@ -9050,7 +9084,7 @@ async function saveAppToken() {
 // 刪除這支手機上的照護資料（個人檔案、聯絡人、紀錄快取、舊密語、尚未送出的暫存）。語言與 LINE 登入憑證保留。
 function wipeLocalCareData() {
   try {
-    const exact = ['yinan_db', 'yinan_profiles', 'yinan_dismissed_profiles', 'yinan_profile_dirty', 'yinan_entry', 'yinan_app_token', 'yinan_pending_notify', 'yinan_last_gps', 'yinan_auth_me', 'yinan_pending_invite'];
+    const exact = ['yinan_db', 'yinan_profiles', 'yinan_dismissed_profiles', 'yinan_profile_dirty', 'yinan_entry', 'yinan_need_entry', 'yinan_app_token', 'yinan_pending_notify', 'yinan_last_gps', 'yinan_auth_me', 'yinan_pending_invite'];
     const prefix = ['yinan_contacts_', 'yinan_journals_', 'yinan_alertlog_'];
     const del = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && (exact.includes(k) || prefix.some(p => k.startsWith(p)))) del.push(k); }
     del.forEach(k => localStorage.removeItem(k));
@@ -9236,8 +9270,14 @@ async function shareReportLine() {
 }
 
 function showToast(msg) {
-  const t = document.getElementById('toast');
+  let t = document.getElementById('toast');
   if (!t) return;
+  if (document.getElementById('login-overlay')) {   // 登入／建立家庭畫面蓋在最上層：另外用最上層的提示，否則「已複製」會被蓋住看不到
+    let o = document.getElementById('toast-top');
+    if (!o) { o = document.createElement('div'); o.id = 'toast-top'; o.style.cssText = 'position:fixed;left:50%;bottom:48px;transform:translateX(-50%);z-index:100000;background:#1a202c;color:white;padding:11px 22px;border-radius:22px;font-size:14px;font-weight:700;max-width:calc(100% - 32px);width:max-content;text-align:center;line-height:1.5;box-shadow:0 4px 20px rgba(0,0,0,.4);pointer-events:none;transition:opacity .25s;opacity:0;font-family:var(--font);'; document.body.appendChild(o); }
+    o.textContent = msg; o.style.opacity = '1'; clearTimeout(o._t); o._t = setTimeout(() => { o.style.opacity = '0'; }, 2500);
+    return;
+  }
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toastTimer);
