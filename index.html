@@ -2310,8 +2310,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (careProfiles.length > 0) {
     renderProfilesList();
     document.getElementById('profiles-screen').style.display = 'flex';
-    let auto = false; try { auto = sessionStorage.getItem('yinan_auto_select') === '1'; sessionStorage.removeItem('yinan_auto_select'); } catch(e) {}
-    if (auto && careProfiles.length === 1) selectProfile(0);   // 剛從伺服器還原：直接進入
+    let autoIdx = -1; try { const v = sessionStorage.getItem('yinan_auto_select'); sessionStorage.removeItem('yinan_auto_select'); if (v !== null) autoIdx = v === '1' && careProfiles.length === 1 ? 0 : parseInt(v, 10); } catch(e) {}
+    if (autoIdx >= 0 && autoIdx < careProfiles.length) selectProfile(autoIdx);   // 剛從伺服器還原／對齊家庭的照護對象：直接進入
   }
   // 若無照護對象直接顯示問卷
 });
@@ -3255,7 +3255,7 @@ async function refreshAuth() {
   if (authState.household && authState.household.role === 'owner' && authState.user) { const l = await authCall('GET', '/auth/members'); if (l.status === 200) authState.members = l.body.members; }
   renderAuthCard();
   document.documentElement.classList.remove('auth-gate');   // 登入狀態確認完畢：顯示畫面（需要登入時，登入畫面已在最上層）
-  if (authState.household && !FAMILY_MODE && careProfiles.length === 0) checkServer();   // 空的新裝置：連上家庭後自動還原照護對象
+  if (authState.household && !FAMILY_MODE) checkServer();   // 連上家庭後立刻同步：空的手機還原照護對象；手機原本有別的對象則對齊家庭的
 }
 // 輪詢：iOS 主畫面 App 按下登入後，LINE 常在 Safari 完成授權。發起登入的這個畫面憑密鑰自動領取登入憑證，不必手動輸轉移碼
 const POLL_KEY = 'yinan_login_poll';
@@ -3548,7 +3548,18 @@ async function checkServer() {
           const pr = Object.assign({}, sd.profile); delete pr.event; delete pr._ts;
           careProfiles = [pr]; saveCareProfiles();
           if (Array.isArray(json.contacts) && json.contacts.length) localStorage.setItem('yinan_contacts_0', JSON.stringify(json.contacts));
-          sessionStorage.setItem('yinan_auto_select', '1');
+          sessionStorage.setItem('yinan_auto_select', '0');
+          location.reload(); return;
+        } catch(e) {}
+      }
+      // 這支手機本來就有自己的照護對象（名字和家庭的不同）：把家庭的照護對象加進清單並切換過去，不刪掉原本的，避免「資料是家庭的、名字卻是舊的」
+      if (!FAMILY_MODE && authState.household && sd && sd.profile && sd.profile.name && careProfiles.length > 0 && !careProfiles.some(p => p && p.name === sd.profile.name)) {
+        try {
+          const pr = Object.assign({}, sd.profile); delete pr.event; delete pr._ts;
+          careProfiles.push(pr); saveCareProfiles();
+          const ni = careProfiles.length - 1;
+          if (Array.isArray(json.contacts) && json.contacts.length) localStorage.setItem('yinan_contacts_' + ni, JSON.stringify(json.contacts));
+          sessionStorage.setItem('yinan_auto_select', String(ni));
           location.reload(); return;
         } catch(e) {}
       }
