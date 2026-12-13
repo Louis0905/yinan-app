@@ -759,6 +759,9 @@ if(c&&!c.r)return; if(c&&c.r&&s&&m&&m.h)return;
 document.documentElement.classList.add('auth-gate');setTimeout(function(){document.documentElement.classList.remove('auth-gate')},6000);}catch(e){}})();
 </script>
 <style id="ux-batch-css">
+.fold-head{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;}
+.fold-chev{font-size:18px;color:var(--g400);transition:transform .2s;flex-shrink:0;}
+.fold-card.open .fold-chev{transform:rotate(180deg);}
 /* 底部選單文字：放大並隨「字體大小」縮放；細小提示字至少 11px（長者友善） */
 .nbtn .nl{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px;box-sizing:border-box;}
 body.fs-large .nbtn .nl{font-size:12px;} body.fs-xlarge .nbtn .nl{font-size:13px;}
@@ -1638,35 +1641,15 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
           </div>
         </div>
 
-        <!-- 底部快捷鍵 -->
-        <div class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);">
-          <div style="font-size:15px;font-weight:800;color:var(--g700);" id="navcfg-title">🔧 底部快捷鍵</div>
-          <div style="font-size:12px;color:var(--g500);margin:2px 0 10px;" id="navcfg-sub">選兩個常用功能，放在「日誌」兩旁，一鍵就到。</div>
-          <div style="display:flex;gap:10px;">
-            <div style="flex:1;"><div style="font-size:12px;color:var(--g600);margin-bottom:4px;" id="navcfg-l">日誌左邊</div><select id="navcfg-0" onchange="setNavSlot(0,this.value)" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid var(--g200);font-size:14px;font-family:var(--font);background:white;"></select></div>
-            <div style="flex:1;"><div style="font-size:12px;color:var(--g600);margin-bottom:4px;" id="navcfg-r">日誌右邊</div><select id="navcfg-1" onchange="setNavSlot(1,this.value)" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid var(--g200);font-size:14px;font-family:var(--font);background:white;"></select></div>
-          </div>
-        </div>
-
-        <!-- 字體大小 -->
-        <div class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);">
-          <div style="font-size:15px;font-weight:800;color:var(--g700);margin-bottom:12px;" data-i18n="font_size_label">🔤 字體大小</div>
-          <div style="display:flex;gap:8px;">
+        <!-- 字體大小（可收合） -->
+        <div class="dark-card fold-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);">
+          <div class="fold-head" onclick="toggleFold(this)"><div style="font-size:15px;font-weight:800;color:var(--g700);" data-i18n="font_size_label">🔤 字體大小</div><span class="fold-chev">▾</span></div>
+          <div class="fold-body" style="display:none;"><div style="display:flex;gap:8px;margin-top:12px;">
             <button onclick="setFontSize('small')" id="fs-small" class="fs-btn" data-i18n="font_sm">小</button>
             <button onclick="setFontSize('medium')" id="fs-medium" class="fs-btn fs-active" data-i18n="font_md">中</button>
             <button onclick="setFontSize('large')" id="fs-large" class="fs-btn" data-i18n="font_lg">大</button>
             <button onclick="setFontSize('xlarge')" id="fs-xlarge" class="fs-btn" data-i18n="font_xl">特大</button>
-          </div>
-        </div>
-
-
-        <!-- 緊急聯絡人 -->
-        <div class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="navTo('p-contacts','fwd')">
-          <div>
-            <div style="font-size:15px;font-weight:800;color:var(--g700);" data-i18n="contacts_title">📞 緊急聯絡人</div>
-            <div style="font-size:12px;color:var(--g500);margin-top:2px;" id="settings-contacts-count" data-i18n="contacts_sub">管理家屬 LINE 通知名單</div>
-          </div>
-          <span style="font-size:18px;color:var(--g300);">›</span>
+          </div></div>
         </div>
 
         <!-- 長照資源 -->
@@ -1678,12 +1661,28 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
           <span style="font-size:18px;color:var(--g300);">›</span>
         </div>
 
+        <!-- 緊急聯絡人 -->
+        <div class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="navTo('p-contacts','fwd')">
+          <div>
+            <div style="font-size:15px;font-weight:800;color:var(--g700);" data-i18n="contacts_title">📞 緊急聯絡人</div>
+            <div style="font-size:12px;color:var(--g500);margin-top:2px;" id="settings-contacts-count" data-i18n="contacts_sub">管理家屬 LINE 通知名單</div>
+          </div>
+          <span style="font-size:18px;color:var(--g300);">›</span>
+        </div>
+
+        <!-- 底部快捷鍵（可收合） -->
+        <div class="dark-card fold-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);">
+          <div class="fold-head" onclick="toggleFold(this)"><div><div style="font-size:15px;font-weight:800;color:var(--g700);" id="navcfg-title">🔧 底部快捷鍵</div><div style="font-size:12px;color:var(--g500);margin-top:2px;" id="navcfg-sub">底部選單左右兩格要放哪個功能，可以自己選。</div></div><span class="fold-chev">▾</span></div>
+          <div class="fold-body" style="display:none;"><div style="display:flex;gap:10px;margin-top:12px;"><div style="flex:1;"><div style="font-size:12px;color:var(--g600);margin-bottom:4px;" id="navcfg-l">左邊</div><select id="navcfg-0" onchange="setNavSlot(0,this.value)" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid var(--g200);font-size:14px;font-family:var(--font);background:white;"></select></div><div style="flex:1;"><div style="font-size:12px;color:var(--g600);margin-bottom:4px;" id="navcfg-r">右邊</div><select id="navcfg-1" onchange="setNavSlot(1,this.value)" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid var(--g200);font-size:14px;font-family:var(--font);background:white;"></select></div></div></div>
+        </div>
+
         <!-- 個人登入（LINE Login；後端未啟用時自動隱藏） -->
         <div id="auth-card" class="dark-card" style="display:none;background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);"></div>
 
         <!-- 家庭連線：有家庭密語時只顯示連線狀態與「清除」；沒有密語時，登入功能啟用的話整張隱藏（加入家庭走登入畫面），沒啟用才顯示輸入框 -->
         <div id="token-card" class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);">
-          <div style="font-size:15px;font-weight:800;color:var(--g700);">🌐 家庭密語</div>
+          <div class="fold-head" onclick="toggleFold(this)"><div style="font-size:15px;font-weight:800;color:var(--g700);">🌐 家庭密語</div><span class="fold-chev">▾</span></div>
+          <div class="fold-body" style="display:none;">
           <div id="app-token-edit">
             <div style="font-size:12px;color:var(--g500);margin-top:2px;line-height:1.6;" data-i18n="token_sub">輸入家人提供的密語，App 才能連到後端同步資料與發送通知。只會存在這支手機上。</div>
             <input class="ff-input" id="app-token-input" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
@@ -1696,6 +1695,7 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
             <div style="font-size:11px;color:var(--g500);margin-top:6px;line-height:1.6;">清除家庭密語＝退出這個家庭，並刪除這支手機上的照護資料（家庭的資料仍留在伺服器，重新加入就會帶回來）。</div>
             <button onclick="clearAppToken()"
                     style="margin-top:8px;width:100%;padding:10px;border-radius:11px;background:white;color:var(--g700);border:2px solid var(--g200);font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);">清除家庭密語</button>
+          </div>
           </div>
         </div>
 
@@ -2284,6 +2284,10 @@ function resetSOSContacts() {
   if (s2) s2.innerHTML = t('line_notify_word');
 }
 
+function toggleFold(head) {
+  const card = head.parentElement, body = card.querySelector('.fold-body'); if (!body) return;
+  const open = body.style.display === 'none'; body.style.display = open ? 'block' : 'none'; card.classList.toggle('open', open);
+}
 // ── 底部快捷鍵：日誌左右兩顆可自訂（預設：雙語溝通、用藥提醒），存在這支手機 ──
 const NAV_OPTIONS = [
   { pg: 'p-talk', ico: '💬', key: 'talk_card_title' }, { pg: 'p-med', ico: '💊', key: 'med' },
@@ -2291,10 +2295,10 @@ const NAV_OPTIONS = [
 ];
 const NAV_DEFAULT = ['p-talk', 'p-med'];
 const NAV_CFG_TXT = {
-  'zh-TW': ['🔧 底部快捷鍵', '選兩個常用功能，放在「日誌」兩旁，一鍵就到。', '日誌左邊', '日誌右邊'],
-  'zh-CN': ['🔧 底部快捷键', '选两个常用功能，放在「日志」两旁，一键就到。', '日志左边', '日志右边'],
-  'id': ['🔧 Pintasan bawah', 'Pilih dua fitur favorit di kiri dan kanan "Jurnal".', 'Kiri Jurnal', 'Kanan Jurnal'],
-  'vi': ['🔧 Phím tắt phía dưới', 'Chọn hai chức năng hay dùng đặt hai bên "Nhật ký".', 'Bên trái Nhật ký', 'Bên phải Nhật ký']
+  'zh-TW': ['🔧 底部快捷鍵', '底部選單左右兩格要放哪個功能，可以自己選。', '左邊', '右邊'],
+  'zh-CN': ['🔧 底部快捷键', '底部菜单左右两格要放哪个功能，可以自己选。', '左边', '右边'],
+  'id': ['🔧 Pintasan bawah', 'Pilih fitur untuk dua kotak kiri dan kanan di menu bawah.', 'Kiri', 'Kanan'],
+  'vi': ['🔧 Phím tắt phía dưới', 'Chọn chức năng cho hai ô bên trái và bên phải của thanh dưới.', 'Bên trái', 'Bên phải']
 };
 function getNavSlots() {
   try { const v = JSON.parse(localStorage.getItem('yinan_nav_slots') || 'null'); if (Array.isArray(v) && v.length === 2 && v[0] !== v[1] && v.every(x => NAV_OPTIONS.some(o => o.pg === x))) return v; } catch (e) {}
