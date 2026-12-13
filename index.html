@@ -760,7 +760,7 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
 </script>
 <style id="ux-batch-css">
 /* 底部選單文字：放大並隨「字體大小」縮放；細小提示字至少 11px（長者友善） */
-.nbtn .nl{font-size:11px;}
+.nbtn .nl{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px;box-sizing:border-box;}
 body.fs-large .nbtn .nl{font-size:12px;} body.fs-xlarge .nbtn .nl{font-size:13px;}
 body.fs-large .nbtn .ni, body.fs-xlarge .nbtn .ni{font-size:24px;}
 .page [style*="font-size:10px"]{font-size:11px !important;}
@@ -1638,6 +1638,16 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
           </div>
         </div>
 
+        <!-- 底部快捷鍵 -->
+        <div class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);">
+          <div style="font-size:15px;font-weight:800;color:var(--g700);" id="navcfg-title">🔧 底部快捷鍵</div>
+          <div style="font-size:12px;color:var(--g500);margin:2px 0 10px;" id="navcfg-sub">選兩個常用功能，放在「日誌」兩旁，一鍵就到。</div>
+          <div style="display:flex;gap:10px;">
+            <div style="flex:1;"><div style="font-size:12px;color:var(--g600);margin-bottom:4px;" id="navcfg-l">日誌左邊</div><select id="navcfg-0" onchange="setNavSlot(0,this.value)" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid var(--g200);font-size:14px;font-family:var(--font);background:white;"></select></div>
+            <div style="flex:1;"><div style="font-size:12px;color:var(--g600);margin-bottom:4px;" id="navcfg-r">日誌右邊</div><select id="navcfg-1" onchange="setNavSlot(1,this.value)" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid var(--g200);font-size:14px;font-family:var(--font);background:white;"></select></div>
+          </div>
+        </div>
+
         <!-- 字體大小 -->
         <div class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);">
           <div style="font-size:15px;font-weight:800;color:var(--g700);margin-bottom:12px;" data-i18n="font_size_label">🔤 字體大小</div>
@@ -2138,10 +2148,12 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
   <!-- Bottom nav -->
   <nav class="bnav">
     <button class="nbtn on" data-pg="p-home" onclick="navTo('p-home')"><span class="ni">🏠</span><span class="nl" data-i18n="home">首頁</span></button>
+    <button class="nbtn nav-slot" id="nav-slot-0"></button>
     <button class="nbtn" onclick="navTo('p-journal','fwd')" style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:6px;">
       <div style="width:58px;height:58px;background:linear-gradient(135deg,#2b6cb0,#3182CE);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:white;box-shadow:0 6px 20px rgba(49,130,206,0.55);margin-top:-28px;border:4px solid white;">📝</div>
       <span class="nl" style="margin-top:4px;font-weight:800;color:var(--blue-m);" data-i18n="journal">日誌</span>
     </button>
+    <button class="nbtn nav-slot" id="nav-slot-1"></button>
     <button class="nbtn" data-pg="p-settings" onclick="navTo('p-settings')"><span class="ni">⚙️</span><span class="nl" data-i18n="settings">設定</span></button>
   </nav>
 
@@ -2232,7 +2244,7 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
 </div>
 
 <script>
-const TAB_ORDER = ['p-home','p-med','p-report','p-stress','p-respite','p-journal','p-settings','p-contacts','p-family','p-profile','p-ltc','p-db'];
+const TAB_ORDER = ['p-home','p-med','p-report','p-stress','p-respite','p-talk','p-journal','p-settings','p-contacts','p-family','p-profile','p-ltc','p-db'];
 let curPage = 'p-home';
 let navStack = ['p-home'];
 
@@ -2250,6 +2262,7 @@ document.addEventListener('DOMContentLoaded', () => {
   renderWeeklyTrend();
   renderRespite();
   updateClock();
+  renderNav();
   applyLang(); // 套用語言設定
   // 啟動時顯示照護對象列表
   loadCareProfiles();
@@ -2271,6 +2284,41 @@ function resetSOSContacts() {
   if (s2) s2.innerHTML = t('line_notify_word');
 }
 
+// ── 底部快捷鍵：日誌左右兩顆可自訂（預設：雙語溝通、用藥提醒），存在這支手機 ──
+const NAV_OPTIONS = [
+  { pg: 'p-talk', ico: '💬', key: 'talk_card_title' }, { pg: 'p-med', ico: '💊', key: 'med' },
+  { pg: 'p-report', ico: '📊', key: 'report' }, { pg: 'p-stress', ico: '🧠', key: 'stress' }, { pg: 'p-respite', ico: '📅', key: 'respite' }
+];
+const NAV_DEFAULT = ['p-talk', 'p-med'];
+const NAV_CFG_TXT = {
+  'zh-TW': ['🔧 底部快捷鍵', '選兩個常用功能，放在「日誌」兩旁，一鍵就到。', '日誌左邊', '日誌右邊'],
+  'zh-CN': ['🔧 底部快捷键', '选两个常用功能，放在「日志」两旁，一键就到。', '日志左边', '日志右边'],
+  'id': ['🔧 Pintasan bawah', 'Pilih dua fitur favorit di kiri dan kanan "Jurnal".', 'Kiri Jurnal', 'Kanan Jurnal'],
+  'vi': ['🔧 Phím tắt phía dưới', 'Chọn hai chức năng hay dùng đặt hai bên "Nhật ký".', 'Bên trái Nhật ký', 'Bên phải Nhật ký']
+};
+function getNavSlots() {
+  try { const v = JSON.parse(localStorage.getItem('yinan_nav_slots') || 'null'); if (Array.isArray(v) && v.length === 2 && v[0] !== v[1] && v.every(x => NAV_OPTIONS.some(o => o.pg === x))) return v; } catch (e) {}
+  return NAV_DEFAULT.slice();
+}
+function setNavSlot(i, pg) {
+  const cur = getNavSlots(); const other = cur[1 - i];
+  if (pg === other) cur[1 - i] = cur[i];   // 選到另一邊正在用的 → 兩邊對調，避免重複
+  cur[i] = pg;
+  try { localStorage.setItem('yinan_nav_slots', JSON.stringify(cur)); } catch (e) {}
+  renderNav();
+}
+function renderNav() {
+  const slots = getNavSlots();
+  slots.forEach((pg, i) => {
+    const o = NAV_OPTIONS.find(x => x.pg === pg), b = document.getElementById('nav-slot-' + i); if (!b || !o) return;
+    b.dataset.pg = pg; b.onclick = () => navTo(pg, 'fwd'); b.classList.toggle('on', curPage === pg);
+    b.innerHTML = '<span class="ni">' + o.ico + '</span><span class="nl" data-i18n="' + o.key + '">' + t(o.key) + '</span>';
+    const sel = document.getElementById('navcfg-' + i);
+    if (sel) sel.innerHTML = NAV_OPTIONS.map(x => '<option value="' + x.pg + '"' + (x.pg === pg ? ' selected' : '') + '>' + x.ico + ' ' + t(x.key) + '</option>').join('');
+  });
+  const tx = NAV_CFG_TXT[currentLangCode()] || NAV_CFG_TXT['zh-TW'];
+  ['navcfg-title', 'navcfg-sub', 'navcfg-l', 'navcfg-r'].forEach((id, k) => { const e = document.getElementById(id); if (e) e.textContent = tx[k]; });
+}
 function navTo(id, hint) {
   if (id === curPage) return;
   // Reset SOS state when leaving SOS page
@@ -8877,6 +8925,7 @@ function setLang(lang) {
   currentLang = lang;
   localStorage.setItem('yinan_lang', lang);
   applyLang();
+  renderNav();
   closeAcctMenu();
   showToast(`🌐 ${LANGS[lang].flag} ${LANGS[lang].name}`);
   // 雙語溝通頁的中文標籤／常用句子是動態組出來的，不是 data-i18n，
