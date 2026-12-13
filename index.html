@@ -1688,32 +1688,7 @@ document.documentElement.classList.add('auth-gate');setTimeout(function(){docume
         </div>
       </div>
 
-      <div id="contacts-auto-note" style="display:none;margin:12px 22px 0;background:#F0FFF4;border:1px solid #9AE6B4;border-radius:12px;padding:10px 12px;font-size:12px;color:#276749;line-height:1.6;"></div>
-      <!-- 說明 -->
-      <div style="margin:12px 22px 0;background:#F0FFF4;border-radius:12px;padding:12px 14px;border-left:3px solid var(--green-m);">
-        <div style="font-size:13px;color:var(--green);font-weight:800;margin-bottom:8px;" data-i18n="step1_title">📲 Step 1：讓家屬加 Bot 好友</div>
-        <div style="font-size:12px;color:var(--g600);line-height:1.7;margin-bottom:10px;" data-i18n="step1_desc">
-          家屬加好友後，Bot 會自動回覆他們的 User ID，再填入下方聯絡人資料即可收到通知。
-        </div>
-        <div style="display:flex;gap:8px;">
-          <button onclick="openLink('https://line.me/R/ti/p/@862swulo')" style="flex:1;padding:10px;border-radius:11px;background:#06C755;color:white;border:none;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);display:flex;align-items:center;justify-content:center;gap:6px;" data-i18n="add_line_friend">
-            💬 加 LINE 好友
-          </button>
-          <button onclick="toggleContactsQR()" style="flex:1;padding:10px;border-radius:11px;background:white;color:var(--g700);border:2px solid var(--g200);font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);display:flex;align-items:center;justify-content:center;gap:6px;">
-            📷 QR Code
-          </button>
-        </div>
-        <div id="contacts-qr-area" style="display:none;margin-top:10px;text-align:center;">
-          <img src="" id="contacts-qr-img" style="width:150px;height:150px;border-radius:10px;border:2px solid var(--g200);">
-          <div style="font-size:11px;color:var(--g400);margin-top:6px;" data-i18n="scan_line_add_friend">用 LINE 掃描即可加好友</div>
-        </div>
-      </div>
-
-      <div style="margin:10px 22px 0;background:#EBF8FF;border-radius:12px;padding:10px 14px;border-left:3px solid var(--blue-m);">
-        <div style="font-size:13px;color:var(--blue-m);font-weight:800;margin-bottom:2px;" data-i18n="step2_title">📋 Step 2：新增聯絡人</div>
-        <div style="font-size:12px;color:var(--g600);line-height:1.7;" data-i18n="step2_desc">填入家屬姓名、關係與 Bot 回覆的 User ID，選擇要接收哪些通知類型。</div>
-      </div>
-
+      <div id="contacts-auto-note" style="margin:12px 22px 0;background:#F0FFF4;border:1px solid #9AE6B4;border-radius:12px;padding:10px 12px;font-size:12px;color:#276749;line-height:1.7;"></div>
       <!-- 聯絡人列表 -->
       <div style="padding:12px 22px 0;" id="contacts-list-wrap">
         <!-- 動態渲染 -->
@@ -3200,7 +3175,7 @@ async function refreshAuth() {
   else { const k = lsGet('yinan_auth_cfg'); authState.enabled = !!(k && k.e); authState.requireLogin = !!(k && k.r); }
   if (getSession()) {
     const m = await authCall('GET', '/auth/me');
-    if (m.status === 200) { authState.user = m.body.user; authState.household = m.body.household; authState.plan = m.body.plan || null; authState.autoContacts = m.body.autoContacts || 0; authState.memberCount = m.body.memberCount == null ? null : m.body.memberCount; lsSet('yinan_auth_me', { u: m.body.user, h: m.body.household }); }
+    if (m.status === 200) { authState.user = m.body.user; authState.household = m.body.household; authState.plan = m.body.plan || null; authState.autoContacts = m.body.autoContacts || 0; authState.contactList = Array.isArray(m.body.contactList) ? m.body.contactList : []; authState.memberCount = m.body.memberCount == null ? null : m.body.memberCount; lsSet('yinan_auth_me', { u: m.body.user, h: m.body.household }); }
     else if (m.status === 401) { setSession(''); authState.user = null; authState.household = null; lsSet('yinan_auth_me', null); }
     else { const k = lsGet('yinan_auth_me'); if (k) { authState.user = k.u; authState.household = k.h; } }
   } else { authState.user = null; authState.household = null; lsSet('yinan_auth_me', null); }
@@ -3210,6 +3185,7 @@ async function refreshAuth() {
   authState.members = null;
   if (authState.household && authState.household.role === 'owner' && authState.user) { const l = await authCall('GET', '/auth/members'); if (l.status === 200) authState.members = l.body.members; }
   renderAuthCard();
+  try { if (typeof renderContactsList === 'function') { renderContactsList(); renderSOSContacts(); } updateContactsCountBadge(); } catch (e) {}
   document.documentElement.classList.remove('auth-gate');   // 登入狀態確認完畢：顯示畫面（需要登入時，登入畫面已在最上層）
   if (authState.household && !FAMILY_MODE) checkServer();   // 連上家庭後立刻同步：空的手機還原照護對象；手機原本有別的對象則對齊家庭的
 }
@@ -4947,6 +4923,8 @@ function updateTodayStatus() {
 let emergencyContacts = [];
 let selectedRelation  = '';
 let selectedNotifyTypes = ['sos'];
+let editingManual = null;
+let editingAutoId = '';   // 正在編輯的自動聯絡人（只能改電話與通知類型）
 
 function loadContacts() {
   try {
@@ -4964,20 +4942,31 @@ function saveContacts() {
   updateContactsCountBadge();
 }
 
+// 聯絡人總表：用 LINE 登入的家屬（伺服器自動列入）＋手動新增的（同一個 LINE 帳號只算一次）
+function autoContactList() { return (authState && authState.user && authState.household && Array.isArray(authState.contactList)) ? authState.contactList : []; }
+function contactsView() {
+  const auto = autoContactList(), ids = new Set(auto.map(c => c.userId));
+  return auto.map(c => Object.assign({}, c, { auto: true })).concat(emergencyContacts.filter(c => !c.userId || !ids.has(c.userId)));
+}
+function canEditAutoContact(c) { const h = authState.household; return !!(h && c && (h.role === 'owner' || (authState.user && c.id === authState.user.id))); }
 function updateContactsCountBadge() {
   const badge = document.getElementById('contacts-count-badge');
   const settingsSub = document.getElementById('settings-contacts-count');
-  const n = emergencyContacts.length;
+  const n = contactsView().length;
   if (badge) badge.textContent = `${n} ${t('contacts_unit')}`;
   if (settingsSub) settingsSub.textContent = n > 0 ? `${t('contacts_set')} ${n} ${t('contact_unit')}` : t('contacts_sub');
 }
 
 function renderContactsList() {
-  try { const n = document.getElementById('contacts-auto-note'); if (n) { const c = authState && authState.autoContacts || 0; n.style.display = c > 0 ? 'block' : 'none'; n.textContent = '✅ 已用 LINE 登入的家屬（管理者／家屬）共 ' + c + ' 位，會自動收到通知，不用在這裡新增（需先加 Bot 好友）。這裡可以補充沒有登入 APP 的人。'; } } catch(e) {}
+  try {
+    const n = document.getElementById('contacts-auto-note');
+    if (n) { const c = autoContactList().length; n.textContent = c > 0 ? '✅ 用 LINE 登入銀安的家屬（管理者／家屬）會自動列在下面並收到通知，不用再手動新增。可以按 ✏️ 設定電話與要收到的通知類型。' : 'ℹ️ 家屬用 LINE 登入銀安後，會自動出現在這裡並收到通知。家人沒有用 LINE 登入的話，可以用下方「新增緊急聯絡人」手動新增。'; }
+  } catch(e) {}
   const wrap = document.getElementById('contacts-list-wrap');
   if (!wrap) return;
   updateContactsCountBadge();
-  if (emergencyContacts.length === 0) {
+  const view = contactsView();
+  if (view.length === 0) {
     wrap.innerHTML = `<div style="text-align:center;padding:32px 0;color:var(--g400);">
       <div style="font-size:40px;margin-bottom:10px;">📵</div>
       <div style="font-size:14px;font-weight:700;">${t('no_contacts')}</div>
@@ -4988,31 +4977,56 @@ function renderContactsList() {
   const notifyLabels = { sos:'🆘SOS', stress:'🧠'+t('stress_word'), bp:'❤️'+t('bp_word'), med:'💊'+t('med_label') };
   const relationEmoji = { 女兒:'👩', 兒子:'👨', 配偶:'💑', 居服員:'🏥', 其他:'👤' };
   const relationKey   = { 女兒:'rel_daughter', 兒子:'rel_son', 配偶:'rel_spouse', 居服員:'rel_caregiver', 其他:'rel_other' };
-  wrap.innerHTML = emergencyContacts.map((c, i) => `
+  let mi = -1;   // 手動聯絡人在 emergencyContacts 裡的位置
+  wrap.innerHTML = view.map(c => {
+    const idx = c.auto ? -1 : (mi = emergencyContacts.indexOf(c));
+    const sub = c.auto ? '<span style="color:#06C755;font-weight:700;">✓ LINE 登入・自動通知</span>' + (c.lineId ? '　LINE ID: @' + esc(c.lineId) : '') + (c.phone ? '　📞 ' + esc(c.phone) : '　<span style="color:var(--g400);">未填電話</span>')
+      : (c.userId ? 'User ID: ' + esc(c.userId.slice(0,16)) + '…' : c.lineId ? 'LINE ID: @' + esc(c.lineId) : t('no_contact_method')) + (c.phone ? '　📞 ' + esc(c.phone) : '');
+    const btns = c.auto
+      ? (canEditAutoContact(c) ? `<button onclick="editAutoContact(${escJs(c.id)})" style="width:32px;height:32px;border-radius:50%;background:var(--blue-l);border:none;color:var(--blue-m);font-size:13px;cursor:pointer;">✏️</button>` : '')
+      : `<button onclick="editContact(${idx})" style="width:32px;height:32px;border-radius:50%;background:var(--blue-l);border:none;color:var(--blue-m);font-size:13px;cursor:pointer;">✏️</button>
+          <button onclick="deleteContact(event,${idx})" style="width:32px;height:32px;border-radius:50%;background:var(--red-l);border:none;color:var(--red);font-size:13px;cursor:pointer;">✕</button>`;
+    return `
     <div style="background:white;border-radius:14px;padding:14px 15px;box-shadow:var(--sh);margin-bottom:10px;position:relative;">
       <div style="display:flex;align-items:center;gap:12px;">
         <div style="width:44px;height:44px;border-radius:50%;background:#FAF5FF;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">
-          ${relationEmoji[c.relation]||'👤'}
+          ${c.auto ? '👨‍👩‍👧' : (relationEmoji[c.relation]||'👤')}
         </div>
         <div style="flex:1;min-width:0;">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;flex-wrap:wrap;">
             <div style="font-size:15px;font-weight:900;color:var(--g700);">${esc(c.name)}</div>
             <span style="background:#FAF5FF;color:#6B46C1;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;">${esc((relationKey[c.relation] ? t(relationKey[c.relation]) : c.relation) || '')}</span>
           </div>
-          <div style="font-size:11px;color:var(--g400);margin-bottom:4px;font-family:monospace;">${c.userId ? 'User ID: ' + esc(c.userId.slice(0,16)) + '…' : c.lineId ? 'LINE ID: @' + esc(c.lineId) : t('no_contact_method')}</div>
+          <div style="font-size:11px;color:var(--g400);margin-bottom:4px;">${sub}</div>
           <div style="display:flex;flex-wrap:wrap;gap:4px;">
-            ${(c.notifyTypes||['sos']).map(t=>`<span style="background:var(--g100);color:var(--g600);padding:1px 7px;border-radius:8px;font-size:10px;font-weight:700;">${esc(notifyLabels[t]||t)}</span>`).join('')}
+            ${(c.notifyTypes||['sos']).map(x=>`<span style="background:var(--g100);color:var(--g600);padding:1px 7px;border-radius:8px;font-size:10px;font-weight:700;">${esc(notifyLabels[x]||x)}</span>`).join('')}
           </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:6px;">
-          <button onclick="editContact(${i})" style="width:32px;height:32px;border-radius:50%;background:var(--blue-l);border:none;color:var(--blue-m);font-size:13px;cursor:pointer;">✏️</button>
-          <button onclick="deleteContact(event,${i})" style="width:32px;height:32px;border-radius:50%;background:var(--red-l);border:none;color:var(--red);font-size:13px;cursor:pointer;">✕</button>
-        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">${btns}</div>
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 
+function setContactModalAuto(on) {
+  const fs = document.querySelectorAll('#add-contact-modal .form-field');
+  [0, 1, 2].forEach(i => { if (fs[i]) fs[i].style.display = on ? 'none' : ''; }); if (fs[3]) fs[3].style.display = '';   // 姓名、關係、User ID 隱藏；LINE ID 與電話、通知類型可改
+  const ti = document.querySelector('#add-contact-modal .m-title'), sb = document.querySelector('#add-contact-modal .m-sub');
+  if (on) { if (ti) { ti.removeAttribute('data-i18n'); ti.textContent = '✏️ 設定聯絡方式與通知'; } if (sb) { sb.removeAttribute('data-i18n'); sb.textContent = ''; } }
+  else { if (ti) { ti.setAttribute('data-i18n', 'add_contact_title'); ti.textContent = t('add_contact_title'); } if (sb) { sb.setAttribute('data-i18n', 'add_contact_sub'); sb.textContent = t('add_contact_sub'); } }
+}
+function editAutoContact(id) {
+  const c = autoContactList().find(x => x.id === id); if (!c || !canEditAutoContact(c)) return;
+  editingAutoId = id; setContactModalAuto(true);
+  selectedNotifyTypes = (c.notifyTypes && c.notifyTypes.length) ? c.notifyTypes.slice() : ['sos'];
+  document.getElementById('new-contact-phone').value = c.phone || '';
+  document.getElementById('new-contact-lineid').value = c.lineId || '';
+  document.querySelectorAll('#contact-notify-btns .profile-opt').forEach(b => b.classList.toggle('sel', selectedNotifyTypes.includes(b.dataset.val)));
+  const ti = document.querySelector('#add-contact-modal .m-title'); if (ti) ti.textContent = '✏️ ' + c.name;
+  document.getElementById('add-contact-modal').classList.add('on');
+}
 function openAddContactModal() {
+  editingManual = null; editingAutoId = ''; setContactModalAuto(false);
   selectedRelation = '';
   selectedNotifyTypes = ['sos'];
   document.getElementById('new-contact-name').value = '';
@@ -5027,8 +5041,9 @@ function openAddContactModal() {
 }
 
 function closeAddContactModal(e) {
-  if (!e || e.target === document.getElementById('add-contact-modal'))
-    document.getElementById('add-contact-modal').classList.remove('on');
+  if (!e || e.target === document.getElementById('add-contact-modal')) {
+    document.getElementById('add-contact-modal').classList.remove('on'); editingAutoId = ''; editingManual = null;
+  }
 }
 
 function selectRelation(btn) {
@@ -5043,7 +5058,17 @@ function selectNotify(btn) {
   if (selectedNotifyTypes.length === 0) { btn.classList.add('sel'); selectedNotifyTypes = [btn.dataset.val]; }
 }
 
+async function saveAutoContact() {
+  const phone = document.getElementById('new-contact-phone').value.trim();
+  if (phone && !/^[\d+\-() ]{3,20}$/.test(phone)) { showToast('電話只能填數字（可含 + - 括號）'); return; }
+  const r = await authCall('POST', '/auth/contact/update', { userId: editingAutoId, phone, lineId: document.getElementById('new-contact-lineid').value.trim().replace('@', ''), notifyTypes: selectedNotifyTypes });
+  if (r.status !== 200) { showToast(r.status === 403 ? '你沒有權限修改這位聯絡人' : '儲存失敗，請稍後再試'); return; }
+  document.getElementById('add-contact-modal').classList.remove('on'); editingAutoId = '';
+  await refreshAuth(); renderContactsList(); renderSOSContacts();
+  showToast('已儲存');
+}
 function saveNewContact() {
+  if (editingAutoId) { saveAutoContact(); return; }
   const name   = document.getElementById('new-contact-name').value.trim();
   const userId = document.getElementById('new-contact-uid').value.trim();
   const lineId = document.getElementById('new-contact-lineid').value.trim().replace('@','');
@@ -5051,7 +5076,10 @@ function saveNewContact() {
   if (!name) { showToast(t('enter_name_toast')); return; }
   if (!userId && !phone && !lineId) { showToast(t('enter_contact_method_toast')); return; }
   if (userId && (!userId.startsWith('U') || userId.length < 10)) { showToast(t('userid_format_toast')); return; }
-  emergencyContacts.push({ name, relation: selectedRelation, userId, lineId, phone, notifyTypes: selectedNotifyTypes });
+  const rec = { name, relation: selectedRelation, userId, lineId, phone, notifyTypes: selectedNotifyTypes };
+  const ei = editingManual ? emergencyContacts.indexOf(editingManual) : -1;
+  if (ei >= 0) emergencyContacts[ei] = rec; else emergencyContacts.push(rec);
+  editingManual = null;
   saveContacts();
   document.getElementById('add-contact-modal').classList.remove('on');
   renderContactsList();
@@ -5089,7 +5117,8 @@ function deleteContact(e, idx) {
 }
 
 function editContact(idx) {
-  const c = emergencyContacts[idx];
+  const c = emergencyContacts[idx]; if (!c) return;
+  editingAutoId = ''; setContactModalAuto(false);
   selectedRelation = c.relation || '';
   selectedNotifyTypes = c.notifyTypes || ['sos'];
   document.getElementById('new-contact-name').value    = c.name;
@@ -5100,19 +5129,19 @@ function editContact(idx) {
     b.classList.toggle('sel', b.dataset.val === selectedRelation));
   document.querySelectorAll('#contact-notify-btns .profile-opt').forEach(b =>
     b.classList.toggle('sel', selectedNotifyTypes.includes(b.dataset.val)));
-  emergencyContacts.splice(idx, 1);
+  editingManual = c;   // 儲存時才取代；按取消不會遺失這位聯絡人
   document.getElementById('add-contact-modal').classList.add('on');
 }
 
 async function testLINE() {
-  if (emergencyContacts.length === 0) { showToast(t('no_contact_set_toast')); return; }
+  if (contactsView().length === 0) { showToast(t('no_contact_set_toast')); return; }
   showToast(t('sending_test_msg_toast'));
   try {
     const r = await apiFetch('/line-test', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contacts: emergencyContacts,
+        contacts: contactsView().filter(c => c.userId),
         user: window.userProfile?.name || '測試'
       }),
       signal: AbortSignal.timeout(8000)
@@ -6129,7 +6158,7 @@ function sendJournalLINE() {
   // 避免家屬收到自己看不懂的語言。
   const report = currentReportZh || document.getElementById('journal-report-text').textContent;
   if (!report) return;
-  const contacts = emergencyContacts.filter(c => c.userId);
+  const contacts = contactsView().filter(c => c.userId);
   if (contacts.length === 0) { showToast(t('no_line_userid_toast')); return; }
   showToast('📲 ' + t('sending'));
   apiFetch('/send-journal', {
@@ -6147,7 +6176,7 @@ function sendJournalLINE() {
 function findHandoverContact(toName, needLine) {
   const n = String(toName || '').trim().toLowerCase();
   if (!n) return null;
-  const hits = emergencyContacts.filter(c => c && c.name && String(c.name).trim().toLowerCase() === n && (!needLine || c.userId));
+  const hits = contactsView().filter(c => c && c.name && String(c.name).trim().toLowerCase() === n && (!needLine || c.userId));
   return hits.length === 1 ? hits[0] : null;
 }
 function sendJournalHandover() {
@@ -6286,7 +6315,7 @@ async function autoAlertAI(triggerType, data) {
   if (!trigger) return;
 
   const valueStr = data.sys ? `${data.sys}/${data.dia} mmHg` : data.hr ? `${data.hr} bpm` : data.emoji || '';
-  const contacts = emergencyContacts.filter(c => c.userId);
+  const contacts = contactsView().filter(c => c.userId);
   pushAlertLog(triggerType, trigger.label, valueStr, contacts.length > 0);
   if (contacts.length === 0) return;
 
@@ -8959,7 +8988,8 @@ function renderSOSContacts() {
   const relationEmoji = { 女兒:'👩', 兒子:'👨', 配偶:'💑', 居服員:'🏥', 其他:'👤' };
   const header = `<div style="font-size:12px;font-weight:800;color:#742A2A;margin-bottom:4px;">${t('sos_contacts_hint')}</div>`;
 
-  if (emergencyContacts.length === 0) {
+  const sosView = contactsView();
+  if (sosView.length === 0) {
     list.innerHTML = header + `<div style="text-align:center;padding:12px;color:rgba(255,255,255,0.6);font-size:13px;">
       ${t('no_emergency_contacts_set')}<br>
       <span style="font-size:11px;">${t('add_via_settings_hint')}</span>
@@ -8967,9 +8997,10 @@ function renderSOSContacts() {
     return;
   }
 
-  list.innerHTML = header + emergencyContacts.map((c, i) => {
+  list.innerHTML = header + sosView.map((c, i) => {
     const av = relationEmoji[c.relation] || '👤';
     const hasLINE  = !!c.userId || !!c.lineId;
+    const chatBtn = (c.auto && !c.lineId) ? '' : (hasLINE ? `<button class="cc-act-btn cc-line" onclick="openLINEChat(${escJs(c.lineId||'')},'sos-cc-${i}')" title="${t('open_line_chat_title')}">💬</button>` : '');
     const hasPhone = !!c.phone;
     const statusTxt = hasLINE && hasPhone ? t('line_and_phone') : hasLINE ? t('line_notify_word') : hasPhone ? t('phone_word') : t('not_set_word');
     return `<div class="cc" id="sos-cc-${i}">
@@ -8979,7 +9010,7 @@ function renderSOSContacts() {
         <div class="cc-r" id="sos-cc-${i}-status">${c.relation ? esc(c.relation) + '・' : ''}${statusTxt}</div>
       </div>
       <div class="cc-actions">
-        ${hasLINE ? `<button class="cc-act-btn cc-line" onclick="openLINEChat(${escJs(c.lineId||'')},'sos-cc-${i}')" title="${t('open_line_chat_title')}">💬</button>` : ''}
+        ${chatBtn}
         ${hasPhone ? `<button class="cc-act-btn cc-call" onclick="startCallDirect(${escJs(c.name)},${escJs(av)},${escJs(c.phone)})" title="${t('call_phone_title')}">📞</button>` : ''}
       </div>
     </div>`;
@@ -9285,7 +9316,7 @@ async function shareReportLine() {
   const lines = [`${T.title}（${T.period}）`, T.sum.replace('{n}', d.rows.length).replace('{m}', abn),
     `${T.latest}：${last.sys}/${last.dia} mmHg` + (last.hr ? `，${last.hr} bpm` : '') + (last.label ? `（${last.label}）` : '')];
   d.rows.filter(r => r.abnormal).slice(-3).forEach(r => lines.push(`⚠️ ${rptFmt(r.ts)}  ${r.sys}/${r.dia}` + (r.label ? `（${r.label}）` : '')));
-  const contacts = emergencyContacts.filter(c => c.userId);
+  const contacts = contactsView().filter(c => c.userId);
   if (!contacts.length) {
     showToast(t('no_line_userid_toast'));
     if (navigator.share) { try { await navigator.share({ title: T.title, text: lines.join('\n') }); } catch(e) {} }
