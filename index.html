@@ -790,12 +790,14 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
       <div style="font-size:20px;font-weight:900;color:var(--g700);margin-bottom:6px;" data-i18n="privacy_title">隱私權政策</div>
       <div style="font-size:13px;color:var(--g500);margin-bottom:20px;" data-i18n="privacy_sub">使用前請閱讀並同意以下條款</div>
       <div style="background:var(--g50);border-radius:14px;padding:16px;font-size:12px;color:var(--g600);line-height:1.9;margin-bottom:20px;flex:1;overflow-y:auto;">
-        <b>1. 資料收集</b><br>本 APP 收集您的基本照護資訊（姓名、年齡、健康狀況）、用藥紀錄、壓力狀態及位置資訊（僅 SOS 時使用）。<br><br>
-        <b>2. 資料用途</b><br>所有資料僅用於提供個人化照護建議及緊急聯繫服務，不作其他用途。<br><br>
-        <b>3. 資料儲存</b><br>資料透過 HTTPS 加密傳輸，儲存於您的裝置及本 APP 伺服器，不會分享給第三方廣告商。<br><br>
-        <b>4. 位置資訊</b><br>位置資訊僅在您主動按下 SOS 按鈕時取得，用於通知緊急聯絡人。<br><br>
-        <b>5. 資料刪除</b><br>您可隨時在設定中清除所有個人資料。<br><br>
-        <b>6. 聯絡我們</b><br>如有任何疑問，請聯繫 n1126442@ntub.edu.tw
+        <b>1. 蒐集的資料</b><br>帳號識別（LINE 識別碼與名稱）、被照護者基本資料、<b>健康相關資料（血壓、用藥、壓力評估、照護日誌）</b>、緊急聯絡人、SOS 當下的位置、AI 功能的輸入內容。<br><br>
+        <b>2. 用途</b><br>只用於個人化照護建議、提醒與緊急通知，不用於廣告、不出售。<br><br>
+        <b>3. 特種個資同意</b><br>健康相關資料屬個資法的特種個資。按下「我已閱讀並同意」，即表示你同意我們為上述目的處理。<b>若輸入的是長輩等他人的資料，請先取得本人或法定代理人同意。</b><br><br>
+        <b>4. 儲存與第三方</b><br>資料以 HTTPS 加密傳輸，存於你的手機與雲端伺服器（Railway）。通知經由 LINE 傳送；網頁由 GitHub Pages 提供；AI 由本團隊自行架設。不會分享給廣告商。<br><br>
+        <b>5. 位置</b><br>僅在你按下 SOS 時取得，用於通知緊急聯絡人。<br><br>
+        <b>6. 你的權利與刪除</b><br>可查詢、更正、停止使用或刪除。登入後在首頁「個人登入」面板最下方可直接「刪除我的帳號與資料」。<br><br>
+        <b>7. 免責</b><br>通知依賴網路與 LINE，<b>不保證送達</b>；本 APP 不是醫療或救護服務，<b>緊急請直接撥 119</b>。<br><br>
+        <b>8. 聯絡我們</b><br>n1126442@ntub.edu.tw
       </div>
       <button onclick="agreePrivacy()" style="width:100%;padding:15px;border-radius:14px;background:linear-gradient(135deg,#2b6cb0,#3182CE);color:white;border:none;font-size:15px;font-weight:900;cursor:pointer;font-family:var(--font);margin-bottom:10px;" data-i18n="privacy_agree">
         ✅ 我已閱讀並同意
@@ -803,7 +805,7 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
       <button onclick="showToast(t('privacy_required_toast'))" style="width:100%;padding:12px;border-radius:14px;background:var(--g100);color:var(--g500);border:none;font-size:14px;font-weight:700;cursor:pointer;font-family:var(--font);" data-i18n="privacy_decline">
         不同意
       </button>
-      <div style="margin-top:12px;text-align:center;font-size:12px;"><a href="privacy.html" target="_blank" rel="noopener" style="color:var(--blue-m);text-decoration:underline;">隱私權政策完整版（含 LINE 登入）</a>　<a href="terms.html" target="_blank" rel="noopener" style="color:var(--blue-m);text-decoration:underline;">使用條款</a></div>
+      <div style="margin-top:12px;text-align:center;font-size:12px;"><a href="privacy.html" target="_blank" rel="noopener" style="color:var(--blue-m);text-decoration:underline;">隱私權政策完整版</a>　<a href="terms.html" target="_blank" rel="noopener" style="color:var(--blue-m);text-decoration:underline;">使用條款</a>　<a href="disclaimer.html" target="_blank" rel="noopener" style="color:var(--blue-m);text-decoration:underline;">免責聲明</a></div>
     </div>
   </div>
 
@@ -1169,6 +1171,7 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
           <span class="ring-sub" data-i18n="sos_press">按下求助</span>
         </button>
         <a href="tel:119" class="call119-btn" onclick="call119('pre')" data-i18n="call_119_btn" style="display:block;margin:14px auto 4px;max-width:260px;text-align:center;padding:12px 16px;border-radius:14px;background:white;color:var(--red-d);border:2px solid var(--red-d);font-size:15px;font-weight:900;text-decoration:none;">📞 撥打 119 求救</a>
+        <div style="font-size:11px;color:#742A2A;opacity:.85;line-height:1.6;text-align:center;margin:10px 8px 0;">通知依賴網路與 LINE，<b>不保證送達</b>。緊急請直接撥 119 或打給家人。<a href="disclaimer.html" target="_blank" rel="noopener" style="color:#742A2A;text-decoration:underline;">免責聲明</a></div>
         <div class="contact-list" id="sos-contacts-list">
           <div style="font-size:12px;font-weight:800;color:#742A2A;margin-bottom:4px;" data-i18n="sos_contacts_hint">📋 點擊聯絡人直接聯繫</div>
           <!-- 動態渲染 by renderSOSContacts() -->
@@ -3501,7 +3504,7 @@ async function saveNotifyEdit(uid, id) {
   if (r.status !== 200) { showToast(r.status === 403 ? '你沒有權限修改這位的設定' : '儲存失敗，請稍後再試'); return; }
   showToast('已儲存'); await openMembersPanel();
 }
-function legalLinks(color) { return '<div style="margin-top:18px;text-align:center;font-size:12px;"><a href="privacy.html" target="_blank" rel="noopener" style="color:' + color + ';text-decoration:underline;">隱私權政策</a>　<a href="terms.html" target="_blank" rel="noopener" style="color:' + color + ';text-decoration:underline;">使用條款</a></div>'; }
+function legalLinks(color) { return '<div style="margin-top:18px;text-align:center;font-size:12px;"><a href="privacy.html" target="_blank" rel="noopener" style="color:' + color + ';text-decoration:underline;">隱私權政策</a>　<a href="terms.html" target="_blank" rel="noopener" style="color:' + color + ';text-decoration:underline;">使用條款</a>　<a href="disclaimer.html" target="_blank" rel="noopener" style="color:' + color + ';text-decoration:underline;">免責聲明</a></div>'; }
 function openAccountPanel() { loginOverlayOpen = true; renderLoginOverlay(); }
 function closeLoginOverlay() { loginOverlayOpen = false; renderLoginOverlay(); }
 async function redeemFromOverlay() {
@@ -3577,7 +3580,7 @@ function renderLoginOverlay() {
   }
   if (!forced) h += '<button onclick="closeLoginOverlay()" style="' + b + 'background:transparent;color:white;border:2px solid rgba(255,255,255,.6);">' + (authState.household ? (FAMILY_MODE ? '進入家屬頁面' : '進入銀安APP') : '直接在瀏覽器使用') + '</button>';
   if (forced) h += sos;
-  if (!authState.household) h += '<button id="ov-logout" onclick="ovLogout()" style="' + b + 'background:#E53E3E;color:white;border:none;margin-top:22px;">登出，換一個 LINE 帳號</button>';
+  if (!authState.household) h += '<button id="ov-logout" onclick="ovLogout()" style="' + b + 'background:#E53E3E;color:white;border:none;margin-top:22px;">登出，換一個 LINE 帳號</button><div style="text-align:center;margin-top:8px;"><button onclick="openDeleteAccount()" style="background:none;border:none;color:#C53030;font-size:12px;text-decoration:underline;cursor:pointer;font-family:var(--font);padding:6px;">刪除我的帳號與資料</button></div>';
   h += legalLinks('#BEE3F8') + '</div>';
   ov.innerHTML = h;
 }
@@ -3617,6 +3620,36 @@ async function ovLogout() {
   setSession(''); authState.user = null; authState.household = null; authState.members = null; ovView = null; loginOverlayOpen = true;
   renderLoginOverlay(); renderAuthCard();
   showToast('已登出');
+}
+function openDeleteAccount() {
+  if (!authState.user) return;
+  const old = document.getElementById('del-acct-overlay'); if (old) old.remove();
+  const role = authState.household && authState.household.role;
+  const warnOwner = role === 'owner'
+    ? '<div style="background:#FFF5F5;border:1px solid #FEB2B2;border-radius:10px;padding:10px;font-size:13px;color:#9B2C2C;line-height:1.7;margin-top:10px;"><b>你是家庭管理者。</b>如果你是「唯一的管理者」，整個家庭的資料（照護紀錄、成員、邀請連結、方案）會<b>一併永久刪除</b>，其他成員的登入也會失效。若還有其他管理者，只會刪除你自己的帳號。</div>'
+    : (authState.household ? '<div style="font-size:13px;color:var(--g600);line-height:1.7;margin-top:10px;">家庭裡的照護紀錄屬於該家庭，會保留給其他成員；只會刪除你的帳號、成員身分與登入。</div>' : '');
+  const el = document.createElement('div'); el.id = 'del-acct-overlay';
+  el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px;';
+  el.innerHTML = '<div style="background:white;border-radius:18px;padding:20px;width:100%;max-width:360px;max-height:90vh;overflow-y:auto;">'
+    + '<div style="font-size:18px;font-weight:900;color:#C53030;">🗑️ 刪除我的帳號與資料</div>'
+    + '<div style="font-size:13px;color:var(--g700);line-height:1.7;margin-top:8px;">會刪除你的登入帳號、家庭成員身分與登入憑證，並清除這支手機上的銀安APP資料。<b>刪除後無法復原。</b>你的 LINE 帳號本身不受影響（想撤回授權可到 LINE「設定→帳號→已連動的應用程式」）。</div>'
+    + warnOwner
+    + '<div style="font-size:13px;margin-top:12px;color:var(--g700);">請輸入「刪除」兩個字確認：</div>'
+    + '<input id="del-acct-input" autocomplete="off" style="width:100%;box-sizing:border-box;margin-top:6px;padding:11px;border-radius:10px;border:1.5px solid var(--g200);font-size:16px;font-family:var(--font);">'
+    + '<div style="display:flex;gap:8px;margin-top:14px;"><button onclick="document.getElementById(\'del-acct-overlay\').remove()" style="flex:1;padding:12px;border-radius:12px;border:none;background:var(--g100);color:var(--g700);font-weight:800;font-size:14px;cursor:pointer;font-family:var(--font);">取消</button>'
+    + '<button id="del-acct-go" onclick="confirmDeleteAccount()" style="flex:1;padding:12px;border-radius:12px;border:none;background:#E53E3E;color:white;font-weight:800;font-size:14px;cursor:pointer;font-family:var(--font);">永久刪除</button></div></div>';
+  document.body.appendChild(el);
+}
+async function confirmDeleteAccount() {
+  const v = (document.getElementById('del-acct-input').value || '').trim();
+  if (v !== '刪除') { showToast('請輸入「刪除」兩個字'); return; }
+  const btn = document.getElementById('del-acct-go'); if (btn) { btn.disabled = true; btn.textContent = '刪除中…'; }
+  const r = await authCall('POST', '/auth/account/delete', { confirm: true });
+  if (r.status !== 200) { if (btn) { btn.disabled = false; btn.textContent = '永久刪除'; } showToast(r.status === 429 ? '操作太頻繁，請稍後再試' : '刪除失敗，請檢查網路後再試'); return; }
+  try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+  const ov = document.getElementById('del-acct-overlay');
+  if (ov) ov.innerHTML = '<div style="background:white;border-radius:18px;padding:24px;width:100%;max-width:340px;text-align:center;"><div style="font-size:40px;">✅</div><div style="font-size:17px;font-weight:900;margin-top:8px;color:var(--g700);">已刪除你的帳號與資料</div><div style="font-size:13px;color:var(--g600);margin-top:6px;line-height:1.7;">' + (r.body && r.body.householdDeleted ? '整個家庭的資料也已一併刪除。' : '') + '感謝你使用銀安APP。</div><button onclick="location.replace(location.pathname)" style="margin-top:16px;width:100%;padding:12px;border-radius:12px;border:none;background:var(--blue-m);color:white;font-weight:800;font-size:14px;cursor:pointer;font-family:var(--font);">完成</button></div>';
+  else location.replace(location.pathname);
 }
 async function lineLogout() {
   if (!confirm('登出後這支手機將不再以個人身分連線，確定登出嗎？')) return;
@@ -3679,6 +3712,7 @@ function renderAuthCard() {
     h += '<button onclick="showTransferCode()" style="' + btn + 'margin-top:10px;width:100%;background:white;color:var(--blue-m);border:2px solid var(--blue-m);">產生轉移碼（帶到主畫面 App）</button><div id="transfer-box" style="margin-top:8px;font-size:14px;color:var(--g700);line-height:1.6;"></div>';
     h += '<button onclick="lineLogout()" style="' + btn + 'margin-top:14px;width:100%;background:#E53E3E;color:white;">登出</button>';
   }
+  if (authState.user) h += '<div style="text-align:center;margin-top:14px;"><button onclick="openDeleteAccount()" style="background:none;border:none;color:#C53030;font-size:12px;text-decoration:underline;cursor:pointer;font-family:var(--font);padding:6px;">刪除我的帳號與資料</button></div>';
   h += legalLinks('var(--blue-m)');
   const stopped = !!(authState.plan && authState.plan.active === false && authState.household && authState.household.role === 'owner');   // 訂閱停止的警示只給管理者看
   if (stopped) h = '<div style="background:#FFF5F5;border:1px solid #FEB2B2;border-radius:10px;padding:10px;font-size:12px;color:#C53030;line-height:1.7;margin-bottom:8px;">⚠️ 這個家庭的訂閱已停止（最後一位管理者已退出）。現有成員可以繼續使用，但不能再加入新成員或發邀請連結。請在下方重新訂閱。</div>' + h;
