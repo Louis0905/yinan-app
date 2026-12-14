@@ -3261,6 +3261,7 @@ async function refreshAuth() {
     else if (m.status === 401) { setSession(''); authState.user = null; authState.household = null; lsSet('yinan_auth_me', null); }
     else { const k = lsGet('yinan_auth_me'); if (k) { authState.user = k.u; authState.household = k.h; } }
   } else { authState.user = null; authState.household = null; lsSet('yinan_auth_me', null); }
+  if (enforceLocalOwner()) return;   // 換了使用者或家庭：清掉舊資料並重新載入
   await tryPendingInvite();
   resumeCreated();
   try { if (authState.plan && authState.plan.active === false && authState.household && authState.household.role === 'owner' && !sessionStorage.getItem('yinan_plan_warned')) { sessionStorage.setItem('yinan_plan_warned', '1'); showToast(FAMILY_MODE ? '⚠️ 這個家庭的訂閱已停止，請到「👥 成員」重新訂閱' : '⚠️ 這個家庭的訂閱已停止，請到設定頁重新訂閱'); } } catch(e) {}
@@ -3602,7 +3603,7 @@ async function ovIdleCheck() {
   if (!ovIdleActive()) return;
   if (Date.now() - ovLastAct < OV_IDLE_MS) return;
   await authCall('POST', '/auth/logout', {});
-  setSession(''); authState.user = null; authState.household = null; authState.members = null; ovView = null; loginOverlayOpen = true;
+  setSession(''); wipeBgState(); authState.user = null; authState.household = null; authState.members = null; ovView = null; loginOverlayOpen = true;
   renderLoginOverlay(); renderAuthCard();
   showToast('閒置超過 5 分鐘，已自動登出，請重新登入');
 }
@@ -3696,7 +3697,7 @@ async function redeemTransferCode() {
 }
 async function ovLogout() {
   await authCall('POST', '/auth/logout', {});
-  setSession(''); authState.user = null; authState.household = null; authState.members = null; ovView = null; loginOverlayOpen = true;
+  setSession(''); wipeBgState(); authState.user = null; authState.household = null; authState.members = null; ovView = null; loginOverlayOpen = true;
   renderLoginOverlay(); renderAuthCard();
   showToast('已登出');
 }
@@ -3726,6 +3727,7 @@ async function confirmDeleteAccount() {
   const r = await authCall('POST', '/auth/account/delete', { confirm: true });
   if (r.status !== 200) { if (btn) { btn.disabled = false; btn.textContent = '永久刪除'; } showToast(r.status === 429 ? '操作太頻繁，請稍後再試' : '刪除失敗，請檢查網路後再試'); return; }
   try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+  wipeBgState();
   const ov = document.getElementById('del-acct-overlay');
   if (ov) ov.innerHTML = '<div style="background:white;border-radius:18px;padding:24px;width:100%;max-width:340px;text-align:center;"><div style="font-size:40px;">✅</div><div style="font-size:17px;font-weight:900;margin-top:8px;color:var(--g700);">已刪除你的帳號與資料</div><div style="font-size:13px;color:var(--g600);margin-top:6px;line-height:1.7;">' + (r.body && r.body.householdDeleted ? '整個家庭的資料也已一併刪除。' : '') + '感謝你使用銀安APP。</div><button onclick="location.replace(location.pathname)" style="margin-top:16px;width:100%;padding:12px;border-radius:12px;border:none;background:var(--blue-m);color:white;font-weight:800;font-size:14px;cursor:pointer;font-family:var(--font);">完成</button></div>';
   else location.replace(location.pathname);
@@ -3733,7 +3735,7 @@ async function confirmDeleteAccount() {
 async function lineLogout() {
   if (!confirm('登出後這支手機將不再以個人身分連線，確定登出嗎？')) return;
   await authCall('POST', '/auth/logout', {});
-  setSession(''); authState.user = null; authState.household = null; authState.members = null;
+  setSession(''); wipeBgState(); authState.user = null; authState.household = null; authState.members = null;
   if (familyTimer) { clearInterval(familyTimer); familyTimer = null; }
   renderAuthCard(); showToast('已登出');
 }
@@ -3877,6 +3879,11 @@ async function contactNowSilence() {
 
 // 偵測伺服器是否在線
 async function checkServer() {
+  // 已用 LINE 登入時，要等 refreshAuth 確認「是誰、哪個家庭」並做完本機資料歸屬檢查才同步，否則可能把上一位使用者留在手機上的資料送進這個家庭
+  if (!FAMILY_MODE && getSession()) {
+    if (!authState.user || !authState.household) return;
+    if (enforceLocalOwner()) return;
+  }
   try {
     // 多了 X-App-Token，瀏覽器會先送一次預檢請求，所以逾時由 1.5 秒放寬到 4 秒
     const r = await apiFetch('/data', { signal: AbortSignal.timeout(4000) });
@@ -3989,7 +3996,8 @@ async function bgGet(k) { const db = await bgDb(); return new Promise((res, rej)
 async function bgMirror() {
   try {
     if (!('indexedDB' in window) || FAMILY_MODE) return;
-    const list = loadPending();
+    const me = localOwnerTag();
+    const list = loadPending().filter(x => x.owner === undefined || x.owner === me);
     await bgPut('state', { url: SERVER_URL, tok: getAppToken() || '', ses: getSession() || '', pending: list });
     if (list.length && 'serviceWorker' in navigator && 'SyncManager' in window) {
       const reg = await navigator.serviceWorker.ready; await reg.sync.register('yinan-flush');
@@ -4007,7 +4015,7 @@ async function bgReconcile() {   // 背景已代送成功的項目，從手機�
 function enqueuePending(endpoint, data) {
   const list = loadPending();
   if (list.some(x => x.data && x.data.cid === data.cid)) return;
-  list.push({ endpoint, data, nextTry: Date.now() + (endpoint === '/sos' ? RETRY_SOS_MS : RETRY_OTHER_MS) });
+  list.push({ endpoint, data, owner: localOwnerTag(), nextTry: Date.now() + (endpoint === '/sos' ? RETRY_SOS_MS : RETRY_OTHER_MS) });
   savePending(list);
 }
 let flushing = false;
@@ -4019,7 +4027,8 @@ async function flushPending(force) {
   flushing = true;
   try {
     const nowMs = Date.now(); let resent = 0;
-    list = list.filter(x => nowMs - Date.parse(x.data.at) < PENDING_MAX_AGE);
+    const me = localOwnerTag();
+    list = list.filter(x => nowMs - Date.parse(x.data.at) < PENDING_MAX_AGE && (x.owner === undefined || x.owner === me));   // 不是這個使用者／家庭排進去的通知，不補發
     for (const item of list.slice()) {
       if (!force && item.nextTry > Date.now()) continue;
       try {
@@ -9473,13 +9482,37 @@ async function saveAppToken() {
 }
 
 // 刪除這支手機上的照護資料（個人檔案、聯絡人、紀錄快取、舊密語、尚未送出的暫存）。語言與 LINE 登入憑證保留。
+// 這支手機上的照護資料屬於哪位使用者＋哪個家庭；身分或家庭改變時，舊的本機資料（個人檔案、聯絡人、紀錄、補發佇列）一律清掉，避免傳到別人的家庭
+function localOwnerTag() { return (authState.user && authState.household && authState.user.id && authState.household.id) ? authState.user.id + '@' + authState.household.id : ''; }
+function wipeBgState() { try { if ('indexedDB' in window) bgPut('state', { url: SERVER_URL, tok: '', ses: '', pending: [] }).catch(() => {}); } catch (e) {} }
+function enforceLocalOwner() {
+  try {
+    if (FAMILY_MODE) return false;
+    const uid = authState.user && authState.user.id, cur = localOwnerTag();
+    const oldU = localStorage.getItem('yinan_local_user'), oldO = localStorage.getItem('yinan_local_owner');
+    let wipe = false;
+    if (uid && oldU && oldU !== uid) wipe = true;                 // 換了另一位 LINE 使用者
+    if (cur && oldO && oldO !== cur) wipe = true;                 // 同一人但換了家庭
+    if (wipe) {
+      wipeLocalCareData(); wipeBgState();
+      if (uid) localStorage.setItem('yinan_local_user', uid);
+      if (cur) localStorage.setItem('yinan_local_owner', cur);
+      location.reload(); return true;
+    }
+    if (uid && !oldU) localStorage.setItem('yinan_local_user', uid);   // 第一次記錄：手機上原有的資料視為這位使用者自己的
+    if (cur && !oldO) localStorage.setItem('yinan_local_owner', cur);
+    return false;
+  } catch (e) { return false; }
+}
 function wipeLocalCareData() {
   try {
     const exact = ['yinan_db', 'yinan_profiles', 'yinan_dismissed_profiles', 'yinan_profile_dirty', 'yinan_entry', 'yinan_need_entry', 'yinan_created_pending', 'yinan_app_token', 'yinan_pending_notify', 'yinan_last_gps', 'yinan_auth_me', 'yinan_pending_invite'];
     const prefix = ['yinan_contacts_', 'yinan_journals_', 'yinan_alertlog_'];
     const del = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && (exact.includes(k) || prefix.some(p => k.startsWith(p)))) del.push(k); }
     del.forEach(k => localStorage.removeItem(k));
+    localStorage.removeItem('yinan_local_owner'); localStorage.removeItem('yinan_local_user');
   } catch(e) {}
+  wipeBgState();
 }
 // 清除家庭密語＝退出這個家庭：LINE 登入保留；手機上的照護資料刪除；回到「登入／加入家庭」畫面，重新加入後從伺服器帶回資料
 async function clearAppToken() {
