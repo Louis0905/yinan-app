@@ -16,7 +16,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2B6CB0">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-<style>html.fam-boot body::after{content:'';position:fixed;inset:0;background:#fff;z-index:2000000;}</style>
+<style>html.fam-boot body::after{content:'';position:fixed;inset:0;background:#fff;z-index:2000000;}.j-tag{font-family:inherit;font-size:15px;font-weight:700;line-height:1.3;padding:10px 14px;min-height:44px;border-radius:12px;border:none;cursor:pointer;background:var(--g100);color:var(--g700);}
+.j-tag:active{transform:scale(.96);}
+</style>
 <script>try { if (new URLSearchParams(location.search).get('role') === 'family') document.documentElement.classList.add('fam-boot'); } catch(e) {}</script>
 <style>
 :root {
@@ -2037,8 +2039,8 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
             oninput="updateJournalCount()"></textarea>
 
           <!-- 快速標籤 -->
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">
-            <div style="font-size:11px;color:var(--g400);width:100%;margin-bottom:2px;" data-i18n="quick_insert">快速插入：</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+            <div style="font-size:13px;color:var(--g500);width:100%;margin-bottom:2px;" data-i18n="quick_insert">快速插入：</div>
             <button onclick="insertTag(t('good_spirit'))" class="j-tag" data-i18n="good_spirit">😊 精神良好</button>
             <button onclick="insertTag(t('good_food'))" class="j-tag" data-i18n="good_food">🍚 食慾正常</button>
             <button onclick="insertTag(t('good_toilet'))" class="j-tag" data-i18n="good_toilet">✅ 排便正常</button>
@@ -5155,6 +5157,14 @@ function calcTodayStatus() {
     return { level:'high', txt: t('status_bp'), color:'#FC8181' };
   }
 
+  // 心跳今日偏快／偏慢，或血壓偏低：不可顯示「正常」（>120 或 <50 視為明顯異常）
+  if (lastBP?.date === '今') {
+    const h = Number(lastBP.hr) || 0;
+    if (h && (h > 120 || h < 50)) score += 2;
+    else if (h && (h > 100 || h < 60)) score += 1;
+    if (lastBP.sys < 90 || lastBP.dia < 60) score += 1;
+  }
+
   // 壓力今日偏高
   const todayStress = (db.stress_logs||[]).find(l => new Date(l._ts).toDateString() === today);
   if (todayStress?.level === 'red') score += 2;
@@ -6138,7 +6148,12 @@ function loadJournalTodaySummary() {
   if (autoArea && autoContent) {
     const lines = [];
     if (total > 0) lines.push(`💊 ${t('med_label')}：${t('today_label')} ${done}/${total} ${t('med_done')}${done < total ? `（${t('med_remaining')}）` : `（${t('med_all_done')}）`}`);
-    if (lastBP?.date === '今') lines.push(`❤️ ${t('bp_word')}：${lastBP.sys}/${lastBP.dia} mmHg，${t('hr_word')} ${lastBP.hr} bpm（${lastBP.sys >= 140 ? t('bp_high_word') : t('bp_normal_word')}）`);
+    if (lastBP?.date === '今') {
+      // 血壓分級與心跳狀態各自判斷（與血壓頁、後端門檻一致），不再用單一「正常」同時帶過兩者
+      const bst = getBPStatus(lastBP.sys, lastBP.dia);
+      const hrTxt = lastBP.hr ? '；' + (lastBP.hr > 100 ? t('hr_fast_alert').replace('{hr}', lastBP.hr) : lastBP.hr < 60 ? t('hr_slow_alert').replace('{hr}', lastBP.hr) : `${t('hr_word')} ${lastBP.hr} bpm`) : '';
+      lines.push(`❤️ ${t('bp_word')}：${lastBP.sys}/${lastBP.dia} mmHg${bst ? '，' + bst.label.replace(/^[^\s]*\s/, '') : ''}${hrTxt}`);
+    }
     if (todayStress) lines.push(`🧠 ${t('mood_word')}：${todayStress.emoji}${todayStress.note ? '，' + t('note_word') + '：' + todayStress.note.slice(0,15) : ''}`);
     if (lines.length > 0) {
       autoContent.innerHTML = lines.join('<br>');
@@ -9597,7 +9612,12 @@ function getReportData() {
   const rows = src.sort((a, b) => new Date(a.ts) - new Date(b.ts)).map(l => {
     const s = getBPStatus(l.sys, l.dia);
     const abnormal = !!(s && s.level !== 'normal') || !!(l.hr && (l.hr > 100 || l.hr < 60));
-    return { ts: l.ts, sys: l.sys, dia: l.dia, hr: l.hr, abnormal, label: s ? String(s.label).replace(/^[^一-鿿A-Za-z0-9]+/, '').trim() : '' };
+    // 狀態欄：血壓分級與心跳各自判斷；血壓正常但心跳異常時，不顯示單獨的「正常」
+    const bpLab = s ? String(s.label).replace(/^[^一-鿿A-Za-z0-9]+/, '').trim() : '';
+    const hrLab = l.hr ? (l.hr > 100 ? t('hr_fast_alert') : l.hr < 60 ? t('hr_slow_alert') : '') : '';
+    const hrTag = hrLab ? hrLab.replace(/\s*[（(].*$/, '').replace(/^[^一-鿿A-Za-z0-9]+/, '').trim() : '';
+    const label = hrTag ? ((s && s.level !== 'normal') ? bpLab + '＋' + hrTag : hrTag) : bpLab;
+    return { ts: l.ts, sys: l.sys, dia: l.dia, hr: l.hr, abnormal, label };
   });
   const prof = db.profile || window.userProfile || {};
   return { name: prof.name || '', rows };
