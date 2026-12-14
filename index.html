@@ -4007,7 +4007,7 @@ async function bgMirror() {
 async function bgReconcile() {   // 背景已代送成功的項目，從手機暫存清單移除（伺服器本來就會用 cid 去重，這只是整理）
   try {
     const sent = await bgGet('sent'); if (!sent || !sent.length) return;
-    const set = new Set(sent); const list = loadPending(); const left = list.filter(x => !(x.data && set.has(x.data.cid)));
+    const set = new Set(sent); markAlertsByCid(sent); const list = loadPending(); const left = list.filter(x => !(x.data && set.has(x.data.cid)));
     if (left.length !== list.length) { localStorage.setItem(PENDING_KEY, JSON.stringify(left)); try { showToast(t('offline_resent_toast')); } catch (e) {} }
     await bgPut('sent', []);
   } catch (e) {}
@@ -4038,7 +4038,7 @@ async function flushPending(force) {
           body: JSON.stringify({ ...item.data, retried: true }),
           signal: AbortSignal.timeout(8000)
         });
-        if (r.ok) { list.splice(list.indexOf(item), 1); resent++; }
+        if (r.ok) { list.splice(list.indexOf(item), 1); resent++; markAlertsByCid([item.data && item.data.cid]); }
         else item.nextTry = Date.now() + (item.endpoint === '/sos' ? RETRY_SOS_MS : RETRY_OTHER_MS);
       } catch(e) {
         item.nextTry = Date.now() + (item.endpoint === '/sos' ? RETRY_SOS_MS : RETRY_OTHER_MS);
@@ -4051,7 +4051,9 @@ async function flushPending(force) {
 setInterval(() => flushPending(false), 3000);
 window.addEventListener('online', () => flushPending(true));
 
+let lastNotifyCid = '';   // 最近一次「會通知家屬」的請求編號（同步設定，讓呼叫端把異常紀錄和補發佇列對上）
 async function postToServer(endpoint, data) {
+  lastNotifyCid = '';
   if (!hasAuth()) {
     // 沒設密語就送不出去；SOS 每次都提醒，其他只提醒一次
     if (!tokenWarned || endpoint === '/sos') {
@@ -4062,7 +4064,7 @@ async function postToServer(endpoint, data) {
   }
   // 會通知家屬的請求：附上去重用的 cid 與原發生時間，失敗時進入補發佇列
   const notify = NOTIFY_ENDPOINTS.includes(endpoint);
-  if (notify) data = { ...data, cid: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), at: new Date().toISOString() };
+  if (notify) { data = { ...data, cid: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), at: new Date().toISOString() }; lastNotifyCid = data.cid; }
   // SOS 不看「連線偵測」結果，一律嘗試送出（偵測可能只是剛好逾時）
   if (!serverOnline && endpoint !== '/sos') { if (notify) { enqueuePending(endpoint, data); warnOfflineSaved(endpoint); } return; }
   try {
@@ -4262,6 +4264,7 @@ function submitStress() {
   const payload = { emoji: selectedStress.emoji, level: selectedStress.level, note, user: window.userProfile?.name || '未知', contacts: emergencyContacts };
   dbPush('stress_logs', payload);
   const stressPosted = postToServer('/stress', payload);
+  const stressCid = lastNotifyCid;
   const dot = document.getElementById('today-trend-dot');
   const levelMap = { green: 'var(--green-l)', yellow: '#FFFFF0', red: 'var(--red-l)' };
   dot.style.background = levelMap[selectedStress.level]; dot.style.fontSize = '15px'; dot.textContent = selectedStress.emoji;
@@ -4269,7 +4272,7 @@ function submitStress() {
   syncStressUI(selectedStress.emoji, selectedStress.level, true);
   // 本地異常紀錄：後端確認收到請求後才標成「已通知」
   if (selectedStress.level === 'red') {
-    const ai = pushAlertLog('stress_red', t('alert_label_stress_red'), selectedStress.emoji, false);
+    const ai = pushAlertLog('stress_red', t('alert_label_stress_red'), selectedStress.emoji, false, stressCid);
     stressPosted.then(ok => { if (ok) markAlertsNotified([ai]); }).catch(() => {});
   }
   showToast(t('stress_recorded_toast'));
@@ -4702,12 +4705,13 @@ function saveBP() {
   dbPush('bp_logs', { sys, dia, hr: savedHr });
   renderBPChart();
   const bpPosted = postToServer('/bp', { sys, dia, hr: savedHr, user: window.userProfile?.name, contacts: emergencyContacts });
+  const bpCid = lastNotifyCid;
   updateHomeCards();
 
   // 本地異常紀錄：先記為「未通知」，待後端確認收到請求後才標成「已通知」
   const s2 = getBPStatus(sys, dia);
   const alertEntries = [];
-  const addAlert = (type, label, value) => { alertEntries.push(pushAlertLog(type, label, value, false)); };
+  const addAlert = (type, label, value) => { alertEntries.push(pushAlertLog(type, label, value, false, bpCid)); };
   bpPosted.then(ok => { if (ok) markAlertsNotified(alertEntries); }).catch(() => {});
   if (s2?.level === 'crisis') {
     addAlert('bp_crisis', t('alert_label_bp_crisis'), `${sys}/${dia} mmHg`);
@@ -6496,18 +6500,25 @@ function saveAlertLog() {
   localStorage.setItem(`yinan_alertlog_${activeProfileIdx}`, JSON.stringify(alertLog.slice(-30)));
 }
 
-function pushAlertLog(type, label, value, notified) {
+function pushAlertLog(type, label, value, notified, cid) {
   const entry = {
     _ts: new Date().toISOString(),
     type, label, value,
     notified: notified || false,
   };
+  if (cid) entry.cid = cid;
   alertLog.push(entry);
   saveAlertLog();
   renderAlertLog();
   return entry;
 }
 // 後端確認收到通知請求後，才把對應的異常紀錄標成「已通知」（紀錄若已被清除則略過）
+// 補發成功（前景補發或 Service Worker 背景補發）後，依請求編號把對應的異常紀錄標成「已通知」
+function markAlertsByCid(cids) {
+  const set = new Set((cids || []).filter(Boolean)); if (!set.size) return;
+  let ch = false; alertLog.forEach(e => { if (e && e.cid && set.has(e.cid) && !e.notified) { e.notified = true; ch = true; } });
+  if (ch) { saveAlertLog(); renderAlertLog(); }
+}
 function markAlertsNotified(entries) {
   entries.forEach(e => { if (alertLog.includes(e)) e.notified = true; });
   saveAlertLog();
