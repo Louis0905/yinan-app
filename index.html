@@ -4038,7 +4038,7 @@ async function flushPending(force) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...item.data, retried: true }),
-          signal: AbortSignal.timeout(8000)
+          signal: AbortSignal.timeout(item.endpoint === '/sos' ? 8000 : 15000)
         });
         if (r.ok) { list.splice(list.indexOf(item), 1); resent++; markAlertsByCid([item.data && item.data.cid]); }
         else item.nextTry = Date.now() + (item.endpoint === '/sos' ? RETRY_SOS_MS : RETRY_OTHER_MS);
@@ -4074,7 +4074,7 @@ async function postToServer(endpoint, data) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
-      signal: AbortSignal.timeout(8000)
+      signal: AbortSignal.timeout(endpoint === '/sos' ? 8000 : 15000)
     });
     if (r.status === 401 || r.status === 403 || r.status === 503) {
       serverOnline = false;
@@ -6539,6 +6539,12 @@ function markAlertsNotified(entries) {
   saveAlertLog();
   renderAlertLog();
 }
+// 異常紀錄標題：有對應翻譯就依目前語言顯示；脈壓差、連續偏高等帶數值或分支的，用當時存下的文字
+function alertLabelText(a) {
+  if (!a) return '';
+  if (a.type && a.type !== 'bp_pulse' && a.type !== 'bp_streak') { const k = 'alert_label_' + a.type, tx = t(k); if (tx && tx !== k) return tx; }
+  return a.label || (a.type ? t('alert_label_' + a.type) : '');
+}
 function renderAlertLog() {
   const el = document.getElementById('alert-log-list');
   if (!el) return;
@@ -6559,7 +6565,7 @@ function renderAlertLog() {
       : `<span style="font-size:10px;background:var(--g100);color:var(--g400);padding:1px 7px;border-radius:6px;font-weight:700;">${t('not_notified_word')}</span>`;
     return `<div style="background:${bg};border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;">
       <div>
-        <div style="font-size:12px;font-weight:800;color:var(--g700);">${a.type ? t('alert_label_' + a.type) : esc(a.label)}</div>
+        <div style="font-size:12px;font-weight:800;color:var(--g700);">${esc(alertLabelText(a))}</div>
         <div style="font-size:11px;color:var(--g500);margin-top:2px;">${a.value || ''}</div>
       </div>
       <div style="text-align:right;">
