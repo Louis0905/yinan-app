@@ -6542,8 +6542,10 @@ function markAlertsNotified(entries) {
 // 異常紀錄標題：有對應翻譯就依目前語言顯示；脈壓差、連續偏高等帶數值或分支的，用當時存下的文字
 function alertLabelText(a) {
   if (!a) return '';
-  if (a.type && a.type !== 'bp_pulse' && a.type !== 'bp_streak') { const k = 'alert_label_' + a.type, tx = t(k); if (tx && tx !== k) return tx; }
-  return a.label || (a.type ? t('alert_label_' + a.type) : '');
+  if (a.type === 'bp_pulse') { const pp = parseFloat(a.value); if (Number.isFinite(pp)) return t(pp < 20 ? 'alert_label_bp_pulse_low' : 'alert_label_bp_pulse_high'); return a.label || ''; }
+  if (a.type === 'bp_streak') { const m = String(a.label || '').match(/\d+/); if (m) return t('alert_label_bp_streak').replace('{n}', m[0]); return a.label || ''; }
+  if (a.type) { const k = 'alert_label_' + a.type, tx = t(k); if (tx && tx !== k) return tx; }
+  return a.label || '';
 }
 function renderAlertLog() {
   const el = document.getElementById('alert-log-list');
