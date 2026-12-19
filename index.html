@@ -5935,6 +5935,7 @@ function setFontSize(size) {
   currentFontSize = size;
   try { localStorage.setItem('yinan_fontsize', size); } catch(e) {}
   document.querySelectorAll('.fs-btn').forEach(b => b.classList.toggle('fs-active', b.id === 'fs-'+size));
+  fitQuickSoon();
   showToast(t('font_size_toast').replace('{size}', {small:t('font_small'),medium:t('font_medium'),large:t('font_large'),xlarge:t('font_xlarge')}[size]));
 }
 
@@ -9871,15 +9872,19 @@ async function dxSend(d) {
 
 
 function fitQuickCards() {
-  const g = document.querySelector('#p-home .grid2'), nav = document.querySelector('.bnav');
+  const g = document.querySelector('#p-home .grid2'), nav = document.querySelector('.bnav'), pg = document.getElementById('p-home');
   if (!g || !nav || !g.offsetParent) return;
+  const kids = pg ? [...pg.children] : [], old = kids.map(k => k.style.zoom);
+  kids.forEach(k => { k.style.zoom = '1'; });
   let sc = 1; g.style.setProperty('--fcs', sc);
   for (let i = 0; i < 12; i++) {
     const cards = [...g.children].filter(e => e.offsetParent), last = cards[cards.length - 1];
     if (!last || last.getBoundingClientRect().bottom <= nav.getBoundingClientRect().top - 10) break;
-    sc = Math.round((sc - 0.05) * 100) / 100; if (sc < 0.7) { sc = 0.7; g.style.setProperty('--fcs', sc); break; }
+    sc = Math.round((sc - 0.05) * 100) / 100; if (sc < 0.7) { sc = 0.7; break; }
     g.style.setProperty('--fcs', sc);
   }
+  g.style.setProperty('--fcs', sc);
+  kids.forEach((k, i) => { k.style.zoom = old[i]; });
 }
 let fitQT = null;
 function fitQuickSoon() { clearTimeout(fitQT); fitQT = setTimeout(fitQuickCards, 80); }
