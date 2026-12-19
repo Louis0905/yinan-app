@@ -1148,6 +1148,11 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
           <span class="fc-icon">🧠</span><div class="fc-t" data-i18n="stress">壓力燈號</div>
           <div class="fc-s" id="home-stress-sub">今日未填</div>
         </button>
+        <button class="fcard" id="home-dx-card" style="display:none" onclick="dxOpen()">
+          <div class="fc-bar" style="background:#2C7A7B"></div>
+          <span class="fc-icon">🩺</span><div class="fc-t" id="home-dx-t">洗腎照護</div>
+          <div class="fc-s" id="home-dx-sub"></div>
+        </button>
         <button class="fcard" onclick="navTo('p-respite','fwd')">
           <div class="fc-bar" style="background:var(--orange)"></div>
           <span class="fc-icon">📅</span><div class="fc-t" data-i18n="respite">喘息計畫</div>
@@ -1654,6 +1659,15 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
           </div></div>
         </div>
 
+        <!-- 洗腎照護（選用） -->
+        <div class="dark-card" id="set-dx-card" style="display:none;background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);align-items:center;justify-content:space-between;cursor:pointer;" onclick="dxOpen()">
+          <div>
+            <div class="dx-s-t" style="font-size:15px;font-weight:800;color:var(--g700);">🩺 洗腎照護</div>
+            <div class="dx-s-s" style="font-size:12px;color:var(--g500);margin-top:2px;"></div>
+          </div>
+          <span style="font-size:20px;color:var(--g400);">›</span>
+        </div>
+
         <!-- 長照資源 -->
         <div class="dark-card" style="background:white;border-radius:14px;padding:16px;box-shadow:var(--sh);display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="navTo('p-ltc','fwd')">
           <div>
@@ -1781,12 +1795,34 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
               <button onclick="selectNotify(this)" data-val="stress" class="profile-opt" data-i18n="notify_stress">🧠 壓力偏高</button>
               <button onclick="selectNotify(this)" data-val="bp" class="profile-opt" data-i18n="notify_bp">❤️ 血壓異常</button>
               <button onclick="selectNotify(this)" data-val="med" class="profile-opt" data-i18n="notify_med">💊 未服藥</button>
+              <button onclick="selectNotify(this)" data-val="dx" class="profile-opt" data-i18n="notify_dx">🩺 洗腎</button>
             </div>
           </div>
           <div style="display:flex;gap:10px;margin-top:4px;">
             <button class="ma-p" onclick="saveNewContact()" data-i18n="confirm_add">✅ 確認新增</button>
             <button class="ma-s" onclick="closeAddContactModal()" data-i18n="cancel_btn">取消</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIALYSIS（選用，預設關閉） -->
+    <div class="page" id="p-dx">
+      <div class="hero-block" style="background:linear-gradient(135deg,#234E52,#2C7A7B 60%,#38B2AC);min-height:168px;">
+        <div class="hb-row">
+          <button class="back-btn" onclick="goBack()">←</button>
+          <div><div class="hb-title" id="dx-title">🩺 洗腎照護</div><div class="hb-sub" id="dx-sub"></div></div>
+        </div>
+      </div>
+      <div id="dx-body" style="padding:14px 22px 120px;"></div>
+    </div>
+    <div id="dx-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;align-items:flex-end;justify-content:center;">
+      <div style="background:white;border-radius:20px 20px 0 0;padding:18px 20px 22px;width:100%;max-width:480px;box-sizing:border-box;max-height:88vh;overflow:auto;">
+        <div id="dx-modal-title" style="font-size:17px;font-weight:900;color:var(--g700);"></div>
+        <div id="dx-modal-body"></div>
+        <div style="display:flex;gap:10px;margin-top:16px;">
+          <button id="dx-modal-ok" onclick="dxSubmit()" style="flex:1;padding:13px;border-radius:12px;border:none;background:var(--blue-m);color:white;font-weight:800;font-size:15px;cursor:pointer;font-family:var(--font);"></button>
+          <button id="dx-modal-cancel" onclick="dxModalClose()" style="flex:1;padding:13px;border-radius:12px;border:none;background:var(--g100);color:var(--g700);font-weight:800;font-size:15px;cursor:pointer;font-family:var(--font);"></button>
         </div>
       </div>
     </div>
@@ -2246,7 +2282,7 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
 </div>
 
 <script>
-const TAB_ORDER = ['p-home','p-med','p-report','p-stress','p-respite','p-talk','p-journal','p-settings','p-contacts','p-family','p-profile','p-ltc','p-db'];
+const TAB_ORDER = ['p-home','p-dx','p-med','p-report','p-stress','p-respite','p-talk','p-journal','p-settings','p-contacts','p-family','p-profile','p-ltc','p-db'];
 let curPage = 'p-home';
 let navStack = ['p-home'];
 
@@ -3272,6 +3308,7 @@ async function refreshAuth() {
   renderAuthCard();
   try { if (typeof renderContactsList === 'function') { renderContactsList(); renderSOSContacts(); } updateContactsCountBadge(); } catch (e) {}
   document.documentElement.classList.remove('auth-gate');   // 登入狀態確認完畢：顯示畫面（需要登入時，登入畫面已在最上層）
+  if (hasAuth() && !FAMILY_MODE) dxLoad(); else dxClear();
   if (authState.household && !FAMILY_MODE) checkServer();   // 連上家庭後立刻同步：空的手機還原照護對象；手機原本有別的對象則對齊家庭的
 }
 // 輪詢：iOS 主畫面 App 按下登入後，LINE 常在 Safari 完成授權。發起登入的這個畫面憑密鑰自動領取登入憑證，不必手動輸轉移碼
@@ -3563,7 +3600,7 @@ async function openMembersPanel() {
   h += '<button onclick="document.getElementById(\'members-overlay\').remove()" style="margin-top:16px;width:100%;padding:12px;border-radius:12px;border:none;background:var(--blue-m);color:white;font-weight:800;font-size:14px;cursor:pointer;font-family:var(--font);">關閉</button></div>';
   ov.innerHTML = h;
 }
-const NT_LABEL = { sos: '🆘 SOS', med: '💊 用藥', stress: '🧠 壓力', bp: '❤️ 血壓' };
+const NT_LABEL = { sos: '🆘 SOS', med: '💊 用藥', stress: '🧠 壓力', bp: '❤️ 血壓', dx: '🩺 洗腎' };
 function notifyEditHtml(m) {   // m = authState.contactList 的一筆；管理者可改所有人，家屬只能改自己
   const c = (authState.contactList || []).find(x => x.id === m.id); if (!c || !canEditAutoContact(c)) return '';
   const on = c.notifyTypes && c.notifyTypes.length ? c.notifyTypes : ['sos'];
@@ -3574,7 +3611,7 @@ function notifyEditHtml(m) {   // m = authState.contactList 的一筆；管理�
     + '<div>LINE ID（選填，自己設定的那個）</div><input id="' + id + '-lid" value="' + esc(c.lineId || '') + '" placeholder="例：louis0905" autocomplete="off" style="' + fld + '">'
     + '<div style="margin-top:8px;">電話（選填，緊急時可以直接撥打）</div><input id="' + id + '-ph" value="' + esc(c.phone || '') + '" inputmode="tel" placeholder="例：0912-345-678" autocomplete="off" style="' + fld + '">'
     + '<div style="margin-top:8px;">要收到的通知（至少選一項）</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">'
-    + ['sos', 'med', 'stress', 'bp'].map(k => '<label style="display:flex;align-items:center;gap:4px;font-size:13px;"><input type="checkbox" class="' + id + '-cb" value="' + k + '"' + (on.includes(k) ? ' checked' : '') + '>' + NT_LABEL[k] + '</label>').join('') + '</div>'
+    + ['sos', 'med', 'stress', 'bp', 'dx'].map(k => '<label style="display:flex;align-items:center;gap:4px;font-size:13px;"><input type="checkbox" class="' + id + '-cb" value="' + k + '"' + (on.includes(k) ? ' checked' : '') + '>' + NT_LABEL[k] + '</label>').join('') + '</div>'
     + '<button onclick="saveNotifyEdit(' + escJs(m.id) + ',' + escJs(id) + ')" style="margin-top:10px;width:100%;padding:10px;border-radius:10px;border:none;background:var(--blue-m);color:white;font-weight:800;font-size:13px;cursor:pointer;font-family:var(--font);">儲存</button></div>';
 }
 async function saveNotifyEdit(uid, id) {
@@ -3984,7 +4021,7 @@ function updateServerBadge(online) {
 // 傳送資料到 server（失敗不影響 APP）
 let tokenWarned = false;
 // 會觸發家屬通知的請求：送不出去時放進「待補發」佇列，網路恢復後自動重送
-const NOTIFY_ENDPOINTS = ['/sos', '/bp', '/stress'];
+const NOTIFY_ENDPOINTS = ['/sos', '/bp', '/stress', '/dialysis/log'];
 const PENDING_KEY = 'yinan_pending_notify';
 const PENDING_MAX_AGE = 24 * 3600 * 1000;   // 超過 24 小時不再補發（避免過時的緊急通知），紀錄仍保留在本機
 const RETRY_SOS_MS = 3000, RETRY_OTHER_MS = 15000;
@@ -4040,7 +4077,7 @@ async function flushPending(force) {
           body: JSON.stringify({ ...item.data, retried: true }),
           signal: AbortSignal.timeout(item.endpoint === '/sos' ? 8000 : 15000)
         });
-        if (r.ok) { list.splice(list.indexOf(item), 1); resent++; markAlertsByCid([item.data && item.data.cid]); }
+        if (r.ok || (item.endpoint === '/dialysis/log' && (r.status === 400 || r.status === 409))) { list.splice(list.indexOf(item), 1); resent++; markAlertsByCid([item.data && item.data.cid]); }
         else item.nextTry = Date.now() + (item.endpoint === '/sos' ? RETRY_SOS_MS : RETRY_OTHER_MS);
       } catch(e) {
         item.nextTry = Date.now() + (item.endpoint === '/sos' ? RETRY_SOS_MS : RETRY_OTHER_MS);
@@ -5266,7 +5303,7 @@ function renderContactsList() {
     </div>`;
     return;
   }
-  const notifyLabels = { sos:'🆘SOS', stress:'🧠'+t('stress_word'), bp:'❤️'+t('bp_word'), med:'💊'+t('med_label') };
+  const notifyLabels = { sos:'🆘SOS', stress:'🧠'+t('stress_word'), bp:'❤️'+t('bp_word'), med:'💊'+t('med_label'), dx:t('notify_dx') };
   const relationEmoji = { 女兒:'👩', 兒子:'👨', 配偶:'💑', 居服員:'🏥', 其他:'👤' };
   const relationKey   = { 女兒:'rel_daughter', 兒子:'rel_son', 配偶:'rel_spouse', 居服員:'rel_caregiver', 其他:'rel_other' };
   let mi = -1;   // 手動聯絡人在 emergencyContacts 裡的位置
@@ -5915,6 +5952,82 @@ function openLink(url) {
   window.open(url, '_blank');
 }
 
+const LTC_I18N = {
+  'zh-TW': { fail:'無法取得你的定位（可能沒有允許定位權限）。請輸入你所在的區域，例如「三重」。', ph:'輸入區域，例如：三重', go:'搜尋', disc:'依你的定位在 Google 地圖即時搜尋，距離與營業資訊以地圖為準；實際服務請致電確認', area:'區域：' },
+  'zh-CN': { fail:'无法获取你的定位（可能没有允许定位权限）。请输入你所在的区域，例如“三重”。', ph:'输入区域，例如：三重', go:'搜索', disc:'依你的定位在 Google 地图实时搜索，距离与营业信息以地图为准；实际服务请致电确认', area:'区域：' },
+  'id': { fail:'Lokasi Anda tidak dapat diperoleh (izin lokasi mungkin belum diberikan). Masukkan wilayah Anda, misalnya "Sanchong".', ph:'Masukkan wilayah, mis. Sanchong', go:'Cari', disc:'Dicari langsung di Google Maps berdasarkan lokasi Anda; jarak dan jam buka sesuai peta. Hubungi untuk memastikan layanan.', area:'Wilayah: ' },
+  'vi': { fail:'Không lấy được vị trí của bạn (có thể chưa cấp quyền vị trí). Hãy nhập khu vực, ví dụ "Sanchong".', ph:'Nhập khu vực, ví dụ: Sanchong', go:'Tìm', disc:'Tìm trực tiếp trên Google Maps theo vị trí của bạn; khoảng cách và giờ mở cửa theo bản đồ. Vui lòng gọi điện xác nhận.', area:'Khu vực: ' }
+};
+const ltcT = k => (LTC_I18N[currentLang] || LTC_I18N['zh-TW'])[k];
+const LTC_KINDS = [
+  { icon: '🏥', type: 'facility_type_daycare',       q: '日間照顧中心' },
+  { icon: '🏘️', type: 'facility_type_ltc_station',   q: '長照服務據點' },
+  { icon: '🛏️', type: 'facility_type_nursing_home',  q: '護理之家' },
+  { icon: '🏠', type: 'facility_type_homecare',      q: '居家服務 長照' }
+];
+
+Object.assign(LTC_I18N['zh-TW'], { nhT:'最近的護理之家（政府名冊）', nhA:'符合「%」的護理之家（政府名冊）', km:'公里（直線）', beds:'床', call:'撥打', nav:'導航', e1:'評鑑合格', e2:'尚未評鑑', e3:'評鑑不合格', nhNone:'沒有找到符合的護理之家', nhFail:'名冊載入失敗，請稍後再試', nhSrc:'資料來源：衛福部全國開業護理機構清冊（%），政府資料開放授權條款第1版。距離為直線距離；評鑑結果為官方資料，不是使用者評分，實際請致電確認。' });
+Object.assign(LTC_I18N['zh-CN'], { nhT:'最近的护理之家（政府名册）', nhA:'符合“%”的护理之家（政府名册）', km:'公里（直线）', beds:'床', call:'拨打', nav:'导航', e1:'评鉴合格', e2:'尚未评鉴', e3:'评鉴不合格', nhNone:'没有找到符合的护理之家', nhFail:'名册加载失败，请稍后再试', nhSrc:'数据来源：卫福部全国开业护理机构清册（%），政府资料开放授权条款第1版。距离为直线距离；评鉴结果为官方数据，不是用户评分，实际请致电确认。' });
+Object.assign(LTC_I18N['id'], { nhT:'Panti perawatan (nursing home) terdekat — data pemerintah', nhA:'Panti perawatan untuk "%" — data pemerintah', km:'km (garis lurus)', beds:'tempat tidur', call:'Telepon', nav:'Navigasi', e1:'Akreditasi lulus', e2:'Belum diakreditasi', e3:'Akreditasi tidak lulus', nhNone:'Tidak ada panti yang cocok', nhFail:'Gagal memuat daftar, coba lagi nanti', nhSrc:'Sumber: daftar institusi keperawatan Kemenkes Taiwan (%), lisensi data terbuka pemerintah v1. Jarak garis lurus; hasil akreditasi adalah data resmi, bukan penilaian pengguna. Hubungi untuk memastikan.' });
+Object.assign(LTC_I18N['vi'], { nhT:'Viện dưỡng lão (nursing home) gần nhất — danh sách chính phủ', nhA:'Viện dưỡng lão cho "%" — danh sách chính phủ', km:'km (đường chim bay)', beds:'giường', call:'Gọi', nav:'Chỉ đường', e1:'Đạt kiểm định', e2:'Chưa kiểm định', e3:'Không đạt kiểm định', nhNone:'Không tìm thấy cơ sở phù hợp', nhFail:'Tải danh sách thất bại, thử lại sau', nhSrc:'Nguồn: danh sách cơ sở điều dưỡng của Bộ Y tế Đài Loan (%), giấy phép dữ liệu mở v1. Khoảng cách theo đường chim bay; kết quả kiểm định là dữ liệu chính thức, không phải đánh giá người dùng. Vui lòng gọi xác nhận.' });
+let ltcNH = null;
+async function ltcLoadNH() {
+  if (ltcNH) return ltcNH;
+  const r = await fetch('nursing-homes.json', { cache: 'default' });
+  if (!r.ok) throw new Error('nh');
+  ltcNH = await r.json(); return ltcNH;
+}
+function ltcKm(la1, lo1, la2, lo2) {
+  const R = 6371, d = Math.PI / 180, a = Math.sin((la2 - la1) * d / 2) ** 2 + Math.cos(la1 * d) * Math.cos(la2 * d) * Math.sin((lo2 - lo1) * d / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+async function ltcNursingHomes(lat, lng, area) {
+  const box = document.getElementById('ltc-nh'); if (!box) return;
+  let data;
+  try { data = await ltcLoadNH(); } catch (e) { box.innerHTML = `<div style="font-size:12px;color:var(--g500);margin-bottom:10px;">${esc(ltcT('nhFail'))}</div>`; return; }
+  let items;
+  if (area) {
+    const key = area.replace(/[區市縣鄉鎮\s]/g, '').replace(/臺/g, '台');
+    items = data.items.filter(h => (h.c + h.a).replace(/臺/g, '台').includes(key)).slice(0, 10).map(h => ({ h, km: null }));
+  } else {
+    items = data.items.map(h => ({ h, km: ltcKm(+lat, +lng, h.y, h.x) })).sort((a, b) => a.km - b.km).slice(0, 10);
+  }
+  const ev = e => e === '合格' ? ['e1', '#276749', '#F0FFF4'] : e === '不合格' ? ['e3', '#C53030', '#FFF5F5'] : ['e2', '#718096', '#EDF2F7'];
+  const cards = items.map(({ h, km }) => {
+    const [ek, fg, bg] = ev(h.e), tel = String(h.p || '').replace(/[^\d+]/g, '');
+    return `<div style="background:white;border-radius:14px;padding:12px 14px;box-shadow:var(--sh);margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;"><div style="font-size:15px;font-weight:900;color:var(--g700);">${esc(h.n)}</div>${km != null ? `<div style="font-size:13px;font-weight:900;color:var(--green-m,#2F855A);white-space:nowrap;">${km < 10 ? km.toFixed(1) : Math.round(km)} ${esc(ltcT('km'))}</div>` : ''}</div>
+      <div style="margin:6px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:8px;color:${fg};background:${bg};">${esc(ltcT(ek))}</span>${h.b ? `<span style="font-size:11px;color:var(--g500);">${h.b} ${esc(ltcT('beds'))}</span>` : ''}</div>
+      <div style="font-size:12px;color:var(--g500);line-height:1.5;">${esc(h.a)}</div>
+      <div style="display:flex;gap:8px;margin-top:10px;">${tel ? `<a href="tel:${esc(tel)}" style="flex:1;text-align:center;padding:9px;border-radius:10px;background:#EBF8FF;color:#2B6CB0;font-weight:800;font-size:13px;text-decoration:none;">📞 ${esc(ltcT('call'))}</a>` : ''}<a href="https://www.google.com/maps/dir/?api=1&destination=${h.y},${h.x}" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:9px;border-radius:10px;background:#F0FFF4;color:#276749;font-weight:800;font-size:13px;text-decoration:none;">🧭 ${esc(ltcT('nav'))}</a></div></div>`;
+  }).join('');
+  box.innerHTML = `<div style="font-size:13px;font-weight:800;color:var(--g500);margin-bottom:10px;">🛏️ ${esc(area ? ltcT('nhA').replace('%', area) : ltcT('nhT'))}</div>` + (cards || `<div style="font-size:12px;color:var(--g500);margin-bottom:10px;">${esc(ltcT('nhNone'))}</div>`) + `<div style="font-size:11px;color:var(--g400);margin:2px 0 16px;line-height:1.6;">${esc(ltcT('nhSrc').replace('%', data.period))}</div>`;
+}
+function ltcRenderList(lat, lng, area) {
+  const list = document.getElementById('ltc-nearby-list');
+  const link = q => area
+    ? `https://www.google.com/maps/search/${encodeURIComponent(area + ' ' + q)}`
+    : `https://www.google.com/maps/search/${encodeURIComponent(q)}/@${lat},${lng},14z`;
+  const box = (lat === null || lat === undefined) ? `<div style="display:flex;gap:8px;margin-bottom:12px;"><input id="ltc-area-input" maxlength="30" value="${esc(area)}" placeholder="${esc(ltcT('ph'))}" onkeydown="if(event.key==='Enter')ltcSearchArea()" style="flex:1;padding:11px 12px;border-radius:12px;border:1.5px solid var(--g200);font-size:15px;font-family:var(--font);"><button onclick="ltcSearchArea()" style="padding:0 18px;border-radius:12px;border:none;background:var(--green-m);color:white;font-weight:800;font-size:15px;cursor:pointer;font-family:var(--font);">${esc(ltcT('go'))}</button></div>` : '';
+  list.innerHTML = box + `<div id="ltc-nh"></div><div style="font-size:13px;font-weight:800;color:var(--g500);margin-bottom:10px;">${t('nearby_facilities_header')}</div>` +
+    LTC_KINDS.map(k => `<div class="ltc-card" onclick="openLink('${link(k.q)}')">
+      <div class="ltc-card-icon" style="background:var(--green-l);">${k.icon}</div>
+      <div class="ltc-card-body">
+        <div class="ltc-card-title">${esc(t(k.type))}</div>
+        <div class="ltc-card-sub">${esc(area ? ltcT('area') + area : '📍 ' + lat + ', ' + lng)}</div>
+      </div><span class="ltc-arrow">›</span></div>`).join('') +
+    `<div style="margin-top:8px;font-size:11px;color:var(--g400);text-align:center;">${esc(ltcT('disc'))}</div>`;
+  ltcNursingHomes(lat, lng, area);
+}
+function ltcSearchArea() {
+  const area = (document.getElementById('ltc-area-input').value || '').trim().slice(0, 30);
+  if (!area) return;
+  const mapIframe = document.getElementById('ltc-map');
+  document.getElementById('ltc-map-wrap').style.display = 'block';
+  document.getElementById('ltc-coords-bar').textContent = '🔎 ' + area;
+  mapIframe.src = `https://maps.google.com/maps?q=${encodeURIComponent(area + ' 長照 日照 護理之家')}&z=14&output=embed`;
+  ltcRenderList(null, null, area);
+}
 function findNearbyLTC() {
   const btn       = document.getElementById('ltc-locate-btn');
   const locating  = document.getElementById('ltc-locating');
@@ -5927,38 +6040,33 @@ function findNearbyLTC() {
   btn.style.display      = 'none';
   locating.style.display = 'block';
 
-  const showMap = (lat, lng, isMock) => {
+  const showMap = (lat, lng) => {
     locating.style.display = 'none';
     mapWrap.style.display  = 'block';
-    coordBar.textContent   = isMock ? `📍 ${lat}, ${lng}（${t('mock_location_label')}）` : `📍 ${lat}, ${lng}`;
+    coordBar.textContent   = `📍 ${lat}, ${lng}`;
     const q = encodeURIComponent('長照中心 日照中心 護理之家');
     mapIframe.src = `https://maps.google.com/maps?q=${q}&near=${lat},${lng}&z=14&output=embed`;
-    const centers = [
-      { name:'日照中心（中山）',   dist:'0.8 km', type:t('facility_type_daycare'),     area:'中山區' },
-      { name:'護理之家（大安）',   dist:'1.2 km', type:t('facility_type_nursing_home'), area:'大安區' },
-      { name:'長照服務站（信義）', dist:'1.5 km', type:t('facility_type_ltc_station'),  area:'信義區' },
-      { name:'居家服務（松山）',   dist:'2.1 km', type:t('facility_type_homecare'),     area:'松山區' },
-    ];
-    list.innerHTML = `<div style="font-size:13px;font-weight:800;color:var(--g500);margin-bottom:10px;">${t('nearby_facilities_header')}</div>` +
-      centers.map(f => `<div class="ltc-card" onclick="openLink('https://maps.google.com/maps?q=${encodeURIComponent(f.name).replace(/'/g,'%27')}&near=${lat},${lng}')">
-        <div class="ltc-card-icon" style="background:var(--green-l);">🏥</div>
-        <div class="ltc-card-body">
-          <div class="ltc-card-title">${esc(f.name)}</div>
-          <div class="ltc-card-sub">${f.area} · ${f.dist}</div>
-          <div class="ltc-card-tag">${f.type}</div>
-        </div><span class="ltc-arrow">›</span></div>`).join('') +
-      `<div style="margin-top:8px;font-size:11px;color:var(--g400);text-align:center;">${t('facility_data_disclaimer')}</div>`;
+    ltcRenderList(lat, lng, '');
+    btn.style.display = 'block';
+    btn.textContent   = t('research_btn');
+  };
+  const askArea = () => {
+    locating.style.display = 'none';
+    mapWrap.style.display  = 'none';
+    list.innerHTML = `<div style="background:#FFFAF0;border-radius:12px;padding:12px 14px;font-size:13px;color:var(--g600);line-height:1.6;">${esc(ltcT('fail'))}</div>
+      <div style="display:flex;gap:8px;margin-top:10px;"><input id="ltc-area-input" maxlength="30" placeholder="${esc(ltcT('ph'))}" onkeydown="if(event.key==='Enter')ltcSearchArea()" style="flex:1;padding:11px 12px;border-radius:12px;border:1.5px solid var(--g200);font-size:15px;font-family:var(--font);"><button onclick="ltcSearchArea()" style="padding:0 18px;border-radius:12px;border:none;background:var(--green-m);color:white;font-weight:800;font-size:15px;cursor:pointer;font-family:var(--font);">${esc(ltcT('go'))}</button></div>`;
     btn.style.display = 'block';
     btn.textContent   = t('research_btn');
   };
 
   if (navigator.geolocation) {
     navigator.geolocation.getCurrentPosition(
-      p => showMap(p.coords.latitude.toFixed(5), p.coords.longitude.toFixed(5), false),
-      () => showMap('25.04776', '121.53185', true)
+      p => showMap(p.coords.latitude.toFixed(5), p.coords.longitude.toFixed(5)),
+      askArea,
+      { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 }
     );
   } else {
-    showMap('25.04776', '121.53185', true);
+    askArea();
   }
 }
 
@@ -6767,6 +6875,7 @@ const LANGS = {
     'notify_stress': '🧠 压力偏高',
     'notify_bp': '❤️ 血压异常',
     'notify_med': '💊 未服药',
+    'notify_dx': '🩺 洗肾',
     'med_critical_label': '⚠️ 重要药（较早通知家属）',
     'medtag_1': '高血压药',
     'medtag_2': '降血糖药',
@@ -6912,6 +7021,7 @@ const LANGS = {
     'notify_stress': '🧠 壓力偏高',
     'notify_bp': '❤️ 血壓異常',
     'notify_med': '💊 未服藥',
+    'notify_dx': '🩺 洗腎',
     'med_critical_label': '⚠️ 重要藥（較早通知家屬）',
     'medtag_1': '高血壓藥',
     'medtag_2': '降血糖藥',
@@ -7561,6 +7671,7 @@ const LANGS = {
     'notify_stress': '🧠 压力偏高',
     'notify_bp': '❤️ 血压异常',
     'notify_med': '💊 未服药',
+    'notify_dx': '🩺 洗肾',
     'med_critical_label': '⚠️ 重要药（较早通知家属）',
     'medtag_1': '高血压药',
     'medtag_2': '降血糖药',
@@ -7769,6 +7880,7 @@ const LANGS = {
     'notify_stress': '🧠 Mataas na stress',
     'notify_bp': '❤️ Abnormal na presyon',
     'notify_med': '💊 Hindi pa umiinom ng gamot',
+    'notify_dx': '🩺 Cuci darah',
     'med_critical_label': '⚠️ Mahalagang gamot (maagang aabisuhan ang pamilya)',
     'medtag_1': 'Gamot sa altapresyon',
     'medtag_2': 'Gamot sa diabetes',
@@ -7946,6 +8058,7 @@ const LANGS = {
     'notify_stress': '🧠 Stres tinggi',
     'notify_bp': '❤️ Tekanan darah abnormal',
     'notify_med': '💊 Belum minum obat',
+    'notify_dx': '🩺 Cuci darah',
     'med_critical_label': '⚠️ Obat penting (keluarga diberi tahu lebih awal)',
     'medtag_1': 'Obat hipertensi',
     'medtag_2': 'Obat diabetes',
@@ -8349,6 +8462,7 @@ const LANGS = {
     'notify_stress': '🧠 Stress cao',
     'notify_bp': '❤️ Huyết áp bất thường',
     'notify_med': '💊 Chưa uống thuốc',
+    'notify_dx': '🩺 Chạy thận',
     'med_critical_label': '⚠️ Thuốc quan trọng (báo gia đình sớm hơn)',
     'medtag_1': 'Thuốc huyết áp',
     'medtag_2': 'Thuốc tiểu đường',
@@ -9042,11 +9156,13 @@ function applyLang() {
   // 照護對象卡片（首頁大卡、個人評估頁風險等級）語言切換後重新套用
   if (window.userProfile) applyProfile(window.userProfile);
 
+  try { dxRefreshEntry(); } catch (e) {}
   // 只重新渲染當前頁面的動態內容
   const curPage = document.querySelector('.page.active');
   if (curPage) {
     if (curPage.id === 'p-med') renderMedPage();
     if (curPage.id === 'p-home') updateHomeCards();
+    if (curPage.id === 'p-dx') dxRender();
     if (curPage.id === 'p-respite') renderRespite();
     if (curPage.id === 'p-family') renderFamilyDashboard();
     if (curPage.id === 'p-contacts') renderContactsList();
@@ -9484,6 +9600,7 @@ function onPageEnter(id) {
   }
   if (id === 'p-family') renderFamilyDashboard();
   if (id === 'p-home') updateHomeCards();
+  if (id === 'p-dx') { dxRender(); if (dxState) dxLoad(); }
   if (id === 'p-stress') { renderWeeklyTrend(); renderStressCalendar(); }
   if (id === 'p-report')   { renderBPChart(); loadAlertLog(); }
   if (id === 'p-contacts') { renderContactsList(); }
@@ -9765,6 +9882,158 @@ function showToast(msg) {
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} });
 }
+// ════════════════════════════════════════
+// 🩺 洗腎照護（選用，預設關閉）
+// 資料只存在後端（獨立於一般照護紀錄），手機上不留副本；未啟用時不顯示、不送出、不提醒。
+// 門檻數值全部由使用者／醫師設定，App 不預設也不做診斷。
+// ════════════════════════════════════════
+const DX_I18N = {
+  'zh-TW': { title:'🩺 洗腎照護', sub:'排程提醒・體重水分・瘻管・檢驗值', card:'洗腎照護', cardOff:'選用功能，點此了解', off1:'尚未啟用洗腎照護', off2:'這是給血液透析（洗腎）患者的選用功能：洗腎排程提醒、體重與飲水、透析前後血壓、瘻管觀察、鉀磷檢驗值。資料與其他照護紀錄分開存放，只有同一個家庭的成員看得到；沒有洗腎需求的家庭不需要開啟。', enable:'啟用洗腎照護', needRole:'只有管理者或照顧者可以啟用，請洽管理者。', next:'下次洗腎', none:'尚未設定排程', today:'今天', tmr:'明天', wd:['日','一','二','三','四','五','六'], wdFull:'週', gainLbl:'今天體重 vs 乾體重', fluidLbl:'今日飲水', of:'上限', rec:'快速記錄', w:'⚖️ 體重', b:'🩸 血壓', f:'💧 飲水', a:'🔍 瘻管', l:'🧪 檢驗值', s:'✅ 今天已洗腎', recent:'最近紀錄', noRec:'還沒有紀錄', set:'⚙️ 設定', sched:'洗腎排程（勾選洗腎的日子與開始時間）', dry:'乾體重（kg，由醫師告知）', maxGain:'洗腎間體重增加上限（kg）', fluidLim:'每日飲水上限（ml）', kR:'鉀 目標範圍', pR:'磷 目標範圍', remind:'出發前幾分鐘提醒', hint:'數值請依醫師或洗腎中心的指示填寫；沒填的項目不會判斷也不會提醒。本功能僅為紀錄與提醒，不是醫療診斷。', save:'儲存設定', saved:'已儲存', pre:'洗腎前', post:'洗腎後', daily:'平日', kg:'體重（kg）', sys:'收縮壓', dia:'舒張壓', hr:'心跳（選填）', ml:'飲水量（ml）', thrill:'震顫（用手摸瘻管處的「嗡嗡」感）', tOk:'正常', tWeak:'變弱', tNone:'摸不到', bleed:'出血', swell:'腫脹', red:'紅熱', pain:'疼痛', k:'鉀', p:'磷', cr:'肌酸酐（選填）', submit:'送出', cancel:'取消', ok:'已記錄', bad:'請檢查輸入的數值', off:'關閉洗腎照護', offHint:'關閉後不再顯示、不再提醒，已記錄的資料會保留，重新開啟即可看到。', del:'刪除全部洗腎資料', delConf:'會永久刪除這個家庭所有洗腎紀錄與設定，無法復原。確定嗎？', deleted:'已刪除', diet:'飲食與水分提醒', dietTxt:'鉀、磷、鈉與水分的限制因人而異，請依醫師與營養師的指示。可先記錄檢驗值，超出您設定的範圍時會通知家屬。', done:'已洗腎', miss:'漏洗？', noNet:'目前無法連線，已存在這支手機，連線後自動補送', pw:'洗腎前體重趨勢', gain:'比乾體重多', loadFail:'讀取失敗，請確認網路與登入', roNote:'你是家屬，僅能查看。', notify:'🩺 洗腎', wk:'洗腎前（最近 7 次）', ev:{weight:'體重',bp:'血壓',access:'瘻管',fluid:'飲水',lab:'檢驗',session:'已洗腎'} },
+  'zh-CN': { title:'🩺 洗肾照护', sub:'排程提醒・体重水分・瘘管・检验值', card:'洗肾照护', cardOff:'选用功能，点此了解', off1:'尚未启用洗肾照护', off2:'这是给血液透析（洗肾）患者的选用功能：洗肾排程提醒、体重与饮水、透析前后血压、瘘管观察、钾磷检验值。数据与其他照护记录分开存放，只有同一个家庭的成员看得到；没有洗肾需求的家庭不需要开启。', enable:'启用洗肾照护', needRole:'只有管理者或照顾者可以启用，请联系管理者。', next:'下次洗肾', none:'尚未设定排程', today:'今天', tmr:'明天', wd:['日','一','二','三','四','五','六'], wdFull:'周', gainLbl:'今天体重 vs 干体重', fluidLbl:'今日饮水', of:'上限', rec:'快速记录', w:'⚖️ 体重', b:'🩸 血压', f:'💧 饮水', a:'🔍 瘘管', l:'🧪 检验值', s:'✅ 今天已洗肾', recent:'最近记录', noRec:'还没有记录', set:'⚙️ 设置', sched:'洗肾排程（勾选洗肾的日子与开始时间）', dry:'干体重（kg，由医生告知）', maxGain:'洗肾间体重增加上限（kg）', fluidLim:'每日饮水上限（ml）', kR:'钾 目标范围', pR:'磷 目标范围', remind:'出发前几分钟提醒', hint:'数值请依医生或洗肾中心的指示填写；没填的项目不会判断也不会提醒。本功能仅为记录与提醒，不是医疗诊断。', save:'保存设置', saved:'已保存', pre:'洗肾前', post:'洗肾后', daily:'平日', kg:'体重（kg）', sys:'收缩压', dia:'舒张压', hr:'心跳（选填）', ml:'饮水量（ml）', thrill:'震颤（用手摸瘘管处的“嗡嗡”感）', tOk:'正常', tWeak:'变弱', tNone:'摸不到', bleed:'出血', swell:'肿胀', red:'红热', pain:'疼痛', k:'钾', p:'磷', cr:'肌酐（选填）', submit:'提交', cancel:'取消', ok:'已记录', bad:'请检查输入的数值', off:'关闭洗肾照护', offHint:'关闭后不再显示、不再提醒，已记录的数据会保留，重新开启即可看到。', del:'删除全部洗肾数据', delConf:'会永久删除这个家庭所有洗肾记录与设置，无法恢复。确定吗？', deleted:'已删除', diet:'饮食与水分提醒', dietTxt:'钾、磷、钠与水分的限制因人而异，请依医生与营养师的指示。可先记录检验值，超出您设置的范围时会通知家属。', done:'已洗肾', miss:'漏洗？', noNet:'目前无法连线，已存在这部手机，连线后自动补送', pw:'洗肾前体重趋势', gain:'比干体重多', loadFail:'读取失败，请确认网络与登录', roNote:'你是家属，仅能查看。', notify:'🩺 洗肾', wk:'洗肾前（最近 7 次）', ev:{weight:'体重',bp:'血压',access:'瘘管',fluid:'饮水',lab:'检验',session:'已洗肾'} },
+  'id': { title:'🩺 Perawatan Cuci Darah', sub:'Jadwal・berat badan & cairan・akses・hasil lab', card:'Cuci Darah', cardOff:'Fitur opsional, ketuk untuk info', off1:'Perawatan cuci darah belum aktif', off2:'Fitur opsional untuk pasien hemodialisis (cuci darah): pengingat jadwal, berat badan dan cairan, tekanan darah sebelum/sesudah, pemeriksaan akses (fistula), nilai kalium dan fosfor. Data disimpan terpisah dari catatan lain dan hanya bisa dilihat anggota keluarga yang sama. Keluarga tanpa cuci darah tidak perlu mengaktifkannya.', enable:'Aktifkan', needRole:'Hanya admin atau perawat yang bisa mengaktifkan. Hubungi admin.', next:'Cuci darah berikutnya', none:'Jadwal belum diatur', today:'Hari ini', tmr:'Besok', wd:['Min','Sen','Sel','Rab','Kam','Jum','Sab'], wdFull:'', gainLbl:'Berat badan hari ini vs berat kering', fluidLbl:'Minum hari ini', of:'batas', rec:'Catat cepat', w:'⚖️ Berat', b:'🩸 Tensi', f:'💧 Minum', a:'🔍 Fistula', l:'🧪 Hasil lab', s:'✅ Sudah cuci darah', recent:'Catatan terakhir', noRec:'Belum ada catatan', set:'⚙️ Pengaturan', sched:'Jadwal cuci darah (pilih hari dan jam mulai)', dry:'Berat kering (kg, dari dokter)', maxGain:'Batas kenaikan berat antar sesi (kg)', fluidLim:'Batas minum per hari (ml)', kR:'Rentang target kalium', pR:'Rentang target fosfor', remind:'Ingatkan berapa menit sebelum berangkat', hint:'Isi sesuai arahan dokter atau pusat cuci darah. Kolom kosong tidak dinilai dan tidak ada pengingat. Fitur ini hanya untuk catatan dan pengingat, bukan diagnosis medis.', save:'Simpan', saved:'Tersimpan', pre:'Sebelum', post:'Sesudah', daily:'Harian', kg:'Berat (kg)', sys:'Sistolik', dia:'Diastolik', hr:'Denyut (opsional)', ml:'Jumlah minum (ml)', thrill:'Getaran (rasakan getaran di fistula)', tOk:'Normal', tWeak:'Lemah', tNone:'Tidak terasa', bleed:'Perdarahan', swell:'Bengkak', red:'Merah/hangat', pain:'Nyeri', k:'Kalium', p:'Fosfor', cr:'Kreatinin (opsional)', submit:'Kirim', cancel:'Batal', ok:'Tercatat', bad:'Periksa angka yang dimasukkan', off:'Nonaktifkan', offHint:'Setelah dinonaktifkan tidak tampil dan tidak ada pengingat. Data tetap tersimpan dan muncul lagi bila diaktifkan.', del:'Hapus semua data cuci darah', delConf:'Semua catatan dan pengaturan cuci darah keluarga ini akan dihapus permanen. Yakin?', deleted:'Terhapus', diet:'Pengingat makan & cairan', dietTxt:'Batas kalium, fosfor, natrium dan cairan berbeda tiap orang; ikuti dokter dan ahli gizi. Catat hasil lab, keluarga diberi tahu bila di luar rentang yang Anda atur.', done:'Sudah cuci darah', miss:'Terlewat?', noNet:'Tidak ada koneksi, disimpan di ponsel dan dikirim otomatis nanti', pw:'Tren berat sebelum cuci darah', gain:'lebih dari berat kering', loadFail:'Gagal memuat, periksa jaringan dan login', roNote:'Anda anggota keluarga, hanya dapat melihat.', notify:'🩺 Cuci darah', wk:'Sebelum cuci darah (7 terakhir)', ev:{weight:'Berat',bp:'Tensi',access:'Fistula',fluid:'Minum',lab:'Lab',session:'Sudah cuci darah'} },
+  'vi': { title:'🩺 Chăm sóc chạy thận', sub:'Lịch・cân nặng & nước・đường mạch・xét nghiệm', card:'Chạy thận', cardOff:'Tính năng tùy chọn, chạm để xem', off1:'Chưa bật chăm sóc chạy thận', off2:'Tính năng tùy chọn cho bệnh nhân lọc máu (chạy thận): nhắc lịch, cân nặng và nước uống, huyết áp trước/sau, theo dõi đường mạch (cầu nối), chỉ số kali và phốt pho. Dữ liệu lưu riêng với các ghi chép khác và chỉ thành viên cùng gia đình xem được. Gia đình không chạy thận không cần bật.', enable:'Bật tính năng', needRole:'Chỉ quản trị viên hoặc người chăm sóc mới bật được. Hãy liên hệ quản trị viên.', next:'Lần chạy thận tới', none:'Chưa đặt lịch', today:'Hôm nay', tmr:'Ngày mai', wd:['CN','T2','T3','T4','T5','T6','T7'], wdFull:'', gainLbl:'Cân nặng hôm nay so với cân nặng khô', fluidLbl:'Nước uống hôm nay', of:'giới hạn', rec:'Ghi nhanh', w:'⚖️ Cân nặng', b:'🩸 Huyết áp', f:'💧 Nước uống', a:'🔍 Đường mạch', l:'🧪 Xét nghiệm', s:'✅ Hôm nay đã chạy thận', recent:'Ghi gần đây', noRec:'Chưa có ghi chép', set:'⚙️ Cài đặt', sched:'Lịch chạy thận (chọn ngày và giờ bắt đầu)', dry:'Cân nặng khô (kg, theo bác sĩ)', maxGain:'Giới hạn tăng cân giữa 2 lần (kg)', fluidLim:'Giới hạn nước uống mỗi ngày (ml)', kR:'Khoảng mục tiêu kali', pR:'Khoảng mục tiêu phốt pho', remind:'Nhắc trước khi đi (phút)', hint:'Điền theo hướng dẫn của bác sĩ hoặc trung tâm chạy thận. Mục để trống sẽ không được đánh giá hay nhắc. Chỉ để ghi chép và nhắc nhở, không phải chẩn đoán y khoa.', save:'Lưu', saved:'Đã lưu', pre:'Trước', post:'Sau', daily:'Hằng ngày', kg:'Cân nặng (kg)', sys:'Tâm thu', dia:'Tâm trương', hr:'Nhịp tim (tùy chọn)', ml:'Lượng nước (ml)', thrill:'Rung (sờ thấy rung ở chỗ đường mạch)', tOk:'Bình thường', tWeak:'Yếu', tNone:'Không sờ thấy', bleed:'Chảy máu', swell:'Sưng', red:'Đỏ nóng', pain:'Đau', k:'Kali', p:'Phốt pho', cr:'Creatinine (tùy chọn)', submit:'Gửi', cancel:'Hủy', ok:'Đã ghi', bad:'Hãy kiểm tra các số đã nhập', off:'Tắt chăm sóc chạy thận', offHint:'Tắt rồi sẽ không hiển thị và không nhắc nữa; dữ liệu vẫn được giữ và hiện lại khi bật.', del:'Xóa toàn bộ dữ liệu chạy thận', delConf:'Sẽ xóa vĩnh viễn mọi ghi chép và cài đặt chạy thận của gia đình này, không thể khôi phục. Chắc chứ?', deleted:'Đã xóa', diet:'Nhắc ăn uống & nước', dietTxt:'Giới hạn kali, phốt pho, natri và nước khác nhau theo từng người; hãy theo bác sĩ và chuyên gia dinh dưỡng. Có thể ghi kết quả xét nghiệm, ngoài khoảng bạn đặt sẽ báo cho gia đình.', done:'Đã chạy thận', miss:'Bỏ lỡ?', noNet:'Không có mạng, đã lưu trên điện thoại và sẽ tự gửi sau', pw:'Xu hướng cân nặng trước chạy thận', gain:'cao hơn cân nặng khô', loadFail:'Tải thất bại, kiểm tra mạng và đăng nhập', roNote:'Bạn là người nhà, chỉ được xem.', notify:'🩺 Chạy thận', wk:'Trước chạy thận (7 lần gần nhất)', ev:{weight:'Cân nặng',bp:'Huyết áp',access:'Đường mạch',fluid:'Nước',lab:'Xét nghiệm',session:'Đã chạy thận'} }
+};
+function dt(k) { const d = DX_I18N[currentLang] || DX_I18N['zh-TW']; return d[k] !== undefined ? d[k] : DX_I18N['zh-TW'][k]; }
+let dxState = null;   // { enabled, cfg, logs } 只放記憶體
+let dxLoading = false;
+const dxCanEdit = () => { if (FAMILY_MODE) return false; const h = authState.household; return !h || h.role !== 'family'; };
+const dxIsOwner = () => { const h = authState.household; return !h || h.role === 'owner'; };
+async function dxLoad() {
+  if (!hasAuth() || dxLoading) return;
+  dxLoading = true;
+  try {
+    const r = await apiFetch('/dialysis', { signal: AbortSignal.timeout(8000) });
+    if (r.ok) { const j = await r.json(); dxState = j.enabled ? { enabled: true, cfg: j.cfg, logs: j.logs || [] } : { enabled: false, cfg: null, logs: [] }; }
+  } catch (e) {}
+  dxLoading = false;
+  dxRefreshEntry(); if (curPage === 'p-dx') dxRender();
+}
+function dxClear() { dxState = null; dxRefreshEntry(); }
+function dxRefreshEntry() {
+  const on = !!(dxState && dxState.enabled);
+  const hc = document.getElementById('home-dx-card'); if (hc) hc.style.display = on ? '' : 'none';
+  const hs = document.getElementById('home-dx-sub'), ht = document.getElementById('home-dx-t');
+  if (ht) ht.textContent = dt('card');
+  if (hs && on) { const n = dxNext(); hs.textContent = n ? n.label : dt('none'); }
+  const st = document.getElementById('set-dx-card');
+  if (st) { st.style.display = (dxCanEdit() || on) ? 'flex' : 'none'; const a = st.querySelector('.dx-s-t'), b = st.querySelector('.dx-s-s'); if (a) a.textContent = '🩺 ' + dt('card'); if (b) b.textContent = on ? dt('next') + '：' + ((dxNext() || {}).label || dt('none')) : dt('cardOff'); }
+}
+function dxNext() {
+  const c = dxState && dxState.cfg; if (!c || !c.schedule || !c.schedule.length) return null;
+  const now = new Date(), W = dt('wd'); let best = null;
+  for (let add = 0; add < 8 && !best; add++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + add);
+    const s = c.schedule.find(x => x.dow === d.getDay()); if (!s) continue;
+    const [h, m] = s.time.split(':').map(Number); const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
+    if (at.getTime() > now.getTime() - 4 * 3600000) best = { at, s, add };
+  }
+  if (!best) return null;
+  const day = best.add === 0 ? dt('today') : best.add === 1 ? dt('tmr') : (dt('wdFull') + W[best.s.dow]);
+  return { label: day + ' ' + best.s.time, at: best.at };
+}
+function dxOpen() { navTo('p-dx', 'fwd'); }
+const dxDay = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+function dxRender() {
+  const box = document.getElementById('dx-body'); if (!box) return;
+  document.getElementById('dx-title').textContent = dt('title'); document.getElementById('dx-sub').textContent = dt('sub');
+  if (!dxState) { box.innerHTML = '<div style="padding:30px 10px;text-align:center;color:var(--g500);font-size:14px;">…</div>'; dxLoad(); return; }
+  const card = 'background:white;border-radius:14px;padding:14px;box-shadow:var(--sh);margin-bottom:12px;';
+  const btn = 'padding:12px 8px;border-radius:12px;border:none;font-weight:800;font-size:14px;cursor:pointer;font-family:var(--font);';
+  if (!dxState.enabled) {
+    box.innerHTML = `<div style="${card}"><div style="font-size:16px;font-weight:900;color:var(--g700);margin-bottom:8px;">${esc(dt('off1'))}</div><div style="font-size:13px;color:var(--g600);line-height:1.7;">${esc(dt('off2'))}</div>${dxCanEdit() ? `<button onclick="dxEnable()" style="${btn}width:100%;margin-top:14px;background:var(--blue-m);color:white;font-size:15px;">${esc(dt('enable'))}</button>` : `<div style="margin-top:12px;font-size:12px;color:var(--g500);">${esc(dt('needRole'))}</div>`}</div>`;
+    return;
+  }
+  const c = dxState.cfg, logs = dxState.logs, today = dxDay(Date.now()), ed = dxCanEdit();
+  const nx = dxNext();
+  const preW = logs.filter(l => l.type === 'weight' && l.phase === 'pre');
+  const lastToday = [...logs].reverse().find(l => l.type === 'weight' && dxDay(l._ts) === today);
+  const fluid = logs.filter(l => l.type === 'fluid' && dxDay(l._ts) === today).reduce((a, l) => a + (l.ml || 0), 0);
+  let sum = `<div style="${card}"><div style="font-size:12px;color:var(--g500);font-weight:700;">${esc(dt('next'))}</div><div style="font-size:22px;font-weight:900;color:var(--g700);margin:2px 0 10px;">${esc(nx ? nx.label : dt('none'))}</div><div style="display:flex;gap:10px;flex-wrap:wrap;">`;
+  if (c.dryWeight != null && lastToday) { const g = Math.round((lastToday.kg - c.dryWeight) * 10) / 10; const bad = c.maxGain != null && g > c.maxGain && lastToday.phase === 'pre'; sum += `<div style="flex:1;min-width:130px;background:${bad ? '#FFF5F5' : 'var(--g50,#F7FAFC)'};border-radius:10px;padding:10px;"><div style="font-size:11px;color:var(--g500);">${esc(dt('gainLbl'))}</div><div style="font-size:18px;font-weight:900;color:${bad ? 'var(--red-d)' : 'var(--g700)'};">${lastToday.kg} kg <span style="font-size:12px;">(${g > 0 ? '+' : ''}${g})</span></div></div>`; }
+  sum += `<div style="flex:1;min-width:130px;background:${c.fluidLimit != null && fluid > c.fluidLimit ? '#FFF5F5' : 'var(--g50,#F7FAFC)'};border-radius:10px;padding:10px;"><div style="font-size:11px;color:var(--g500);">${esc(dt('fluidLbl'))}</div><div style="font-size:18px;font-weight:900;color:var(--g700);">${fluid} ml${c.fluidLimit != null ? ` <span style="font-size:12px;font-weight:700;">/ ${c.fluidLimit}</span>` : ''}</div></div></div></div>`;
+  let rec = '';
+  if (ed) rec = `<div style="${card}"><div style="font-size:14px;font-weight:900;color:var(--g700);margin-bottom:10px;">${esc(dt('rec'))}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">` + [['weight', 'w'], ['bp', 'b'], ['fluid', 'f'], ['access', 'a'], ['lab', 'l']].map(([k, l]) => `<button onclick="dxForm('${k}')" style="${btn}background:#EBF4FF;color:#2B6CB0;">${esc(dt(l))}</button>`).join('') + `<button onclick="dxSession()" style="${btn}background:#F0FFF4;color:#276749;">${esc(dt('s'))}</button></div></div>`;
+  else rec = `<div style="${card}font-size:12px;color:var(--g500);">${esc(dt('roNote'))}</div>`;
+  const last7 = preW.slice(-7);
+  let trend = '';
+  if (last7.length) { const mx = Math.max(...last7.map(l => l.kg), c.dryWeight || 0), mn = Math.min(...last7.map(l => l.kg), c.dryWeight || 1e9) - 1; trend = `<div style="${card}"><div style="font-size:14px;font-weight:900;color:var(--g700);margin-bottom:8px;">${esc(dt('wk'))}</div>` + last7.map(l => { const w = Math.max(6, Math.round((l.kg - mn) / Math.max(0.1, mx - mn) * 100)); const g = c.dryWeight != null ? Math.round((l.kg - c.dryWeight) * 10) / 10 : null; const bad = g != null && c.maxGain != null && g > c.maxGain; const d = new Date(l._ts); return `<div style="display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px;"><div style="width:42px;color:var(--g500);">${d.getMonth() + 1}/${d.getDate()}</div><div style="flex:1;background:var(--g100);border-radius:6px;height:16px;"><div style="width:${w}%;height:16px;border-radius:6px;background:${bad ? 'var(--red)' : 'var(--blue-m)'};"></div></div><div style="width:92px;text-align:right;font-weight:800;color:${bad ? 'var(--red-d)' : 'var(--g700)'};">${l.kg}${g != null ? ` (${g > 0 ? '+' : ''}${g})` : ''}</div></div>`; }).join('') + `</div>`; }
+  const E = dt('ev');
+  const fmt = l => { const d = new Date(l._ts), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); let v = '';
+    if (l.type === 'weight') v = `${l.kg} kg（${dt(l.phase)}）`; else if (l.type === 'bp') v = `${l.sys}/${l.dia}${l.hr ? ' ♥' + l.hr : ''}（${dt(l.phase)}）`; else if (l.type === 'fluid') v = `${l.ml} ml`;
+    else if (l.type === 'access') v = dt(l.thrill === 'ok' ? 'tOk' : l.thrill === 'weak' ? 'tWeak' : 'tNone') + ['bleeding', 'swelling', 'redness', 'pain'].filter(k => l[k]).map(k => '、' + dt({ bleeding: 'bleed', swelling: 'swell', redness: 'red', pain: 'pain' }[k])).join('');
+    else if (l.type === 'lab') v = [l.k != null ? dt('k') + ' ' + l.k : '', l.phos != null ? dt('p') + ' ' + l.phos : '', l.cr != null ? 'Cr ' + l.cr : ''].filter(Boolean).join('  ');
+    else v = '✅';
+    return `<div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--g100);font-size:13px;"><div style="width:74px;color:var(--g500);flex-shrink:0;">${d.getMonth() + 1}/${d.getDate()} ${hm}</div><div style="width:52px;font-weight:800;color:var(--g700);flex-shrink:0;">${esc(E[l.type] || l.type)}</div><div style="flex:1;color:var(--g600);word-break:break-all;">${esc(v)}</div></div>`; };
+  const recent = `<div style="${card}"><div style="font-size:14px;font-weight:900;color:var(--g700);margin-bottom:6px;">${esc(dt('recent'))}</div>${logs.length ? [...logs].reverse().slice(0, 20).map(fmt).join('') : `<div style="font-size:13px;color:var(--g400);padding:8px 0;">${esc(dt('noRec'))}</div>`}</div>`;
+  const diet = `<div style="${card}"><div style="font-size:14px;font-weight:900;color:var(--g700);margin-bottom:6px;">🥗 ${esc(dt('diet'))}</div><div style="font-size:13px;color:var(--g600);line-height:1.7;">${esc(dt('dietTxt'))}</div></div>`;
+  let set = '';
+  if (ed) {
+    const inp = 'width:100%;box-sizing:border-box;padding:9px 10px;border-radius:10px;border:1.5px solid var(--g200);font-size:15px;font-family:var(--font);margin-top:4px;';
+    const sch = [0, 1, 2, 3, 4, 5, 6].map(d => { const s = (c.schedule || []).find(x => x.dow === d); return `<div style="display:flex;align-items:center;gap:8px;margin:4px 0;"><label style="display:flex;align-items:center;gap:6px;width:70px;font-size:14px;"><input type="checkbox" id="dx-d${d}" ${s ? 'checked' : ''}>${esc(dt('wdFull') + dt('wd')[d])}</label><input type="time" id="dx-t${d}" value="${s ? s.time : '09:00'}" style="padding:6px 8px;border-radius:8px;border:1.5px solid var(--g200);font-size:14px;"></div>`; }).join('');
+    const num = (id, lbl, v, step) => `<div style="margin-top:10px;font-size:12px;color:var(--g600);">${esc(lbl)}<input id="${id}" type="number" inputmode="decimal" step="${step}" value="${v == null ? '' : v}" style="${inp}"></div>`;
+    const rng = (id, lbl, v) => `<div style="margin-top:10px;font-size:12px;color:var(--g600);">${esc(lbl)}<div style="display:flex;gap:8px;align-items:center;"><input id="${id}-lo" type="number" inputmode="decimal" step="0.1" value="${v ? v[0] : ''}" style="${inp}"><span>～</span><input id="${id}-hi" type="number" inputmode="decimal" step="0.1" value="${v ? v[1] : ''}" style="${inp}"></div></div>`;
+    set = `<div style="${card}"><div style="font-size:14px;font-weight:900;color:var(--g700);margin-bottom:6px;">${esc(dt('set'))}</div><div style="font-size:12px;color:var(--g600);">${esc(dt('sched'))}</div>${sch}${num('dx-dry', dt('dry'), c.dryWeight, 0.1)}${num('dx-gain', dt('maxGain'), c.maxGain, 0.1)}${num('dx-fl', dt('fluidLim'), c.fluidLimit, 50)}${rng('dx-k', dt('kR'), c.kRange)}${rng('dx-p', dt('pR'), c.pRange)}${num('dx-rb', dt('remind'), c.remindBefore, 5)}<div style="margin-top:10px;font-size:11px;color:var(--g500);line-height:1.6;">${esc(dt('hint'))}</div><button onclick="dxSaveCfg()" style="${btn}width:100%;margin-top:12px;background:var(--blue-m);color:white;">${esc(dt('save'))}</button></div>`
+      + `<div style="${card}"><button onclick="dxDisable()" style="${btn}width:100%;background:var(--g100);color:var(--g700);">${esc(dt('off'))}</button><div style="font-size:11px;color:var(--g500);margin:6px 2px 0;line-height:1.6;">${esc(dt('offHint'))}</div>${dxIsOwner() ? `<button onclick="dxDelete()" style="${btn}width:100%;margin-top:12px;background:#FFF5F5;color:var(--red-d);">${esc(dt('del'))}</button>` : ''}</div>`;
+  }
+  box.innerHTML = sum + rec + trend + recent + diet + set;
+}
+async function dxPostCfg(o) {
+  const r = await authCall('POST', '/dialysis/settings', o);
+  if (r.status === 200) { dxState = r.body.enabled ? { enabled: true, cfg: r.body.cfg, logs: (dxState && dxState.logs) || [] } : { enabled: false, cfg: null, logs: [] }; await dxLoad(); return true; }
+  showToast(r.status === 403 ? dt('needRole') : dt('loadFail')); return false;
+}
+async function dxEnable() { if (await dxPostCfg({ enabled: true })) dxRender(); }
+async function dxDisable() { if (await dxPostCfg({ enabled: false })) { dxRender(); goBack(); } }
+async function dxDelete() { if (!confirm(dt('delConf'))) return; const r = await authCall('POST', '/dialysis/clear', {}); if (r.status === 200) { dxState = { enabled: false, cfg: null, logs: [] }; dxRefreshEntry(); dxRender(); showToast(dt('deleted')); } else showToast(dt('loadFail')); }
+async function dxSaveCfg() {
+  const v = id => { const x = document.getElementById(id).value; return x === '' ? null : Number(x); };
+  const sched = []; for (let d = 0; d < 7; d++) if (document.getElementById('dx-d' + d).checked) sched.push({ dow: d, time: document.getElementById('dx-t' + d).value || '09:00' });
+  const rg = id => { const a = v(id + '-lo'), b = v(id + '-hi'); return a != null && b != null ? [a, b] : null; };
+  const ok = await dxPostCfg({ schedule: sched, dryWeight: v('dx-dry'), maxGain: v('dx-gain'), fluidLimit: v('dx-fl'), kRange: rg('dx-k'), pRange: rg('dx-p'), remindBefore: v('dx-rb') || 90 });
+  if (ok) { showToast(dt('saved')); dxRender(); }
+}
+// 記錄表單（共用一個彈窗）
+let dxFormType = '';
+function dxForm(type) {
+  dxFormType = type;
+  const inp = 'width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1.5px solid var(--g200);font-size:16px;font-family:var(--font);margin-top:4px;';
+  const f = (id, lbl, step, ph) => `<div style="margin-top:10px;font-size:13px;color:var(--g600);font-weight:700;">${esc(lbl)}<input id="${id}" type="number" inputmode="decimal" step="${step || 1}" ${ph ? `placeholder="${ph}"` : ''} style="${inp}"></div>`;
+  const ph = (n, opts) => `<div style="display:flex;gap:6px;margin-top:10px;">${opts.map((o, i) => `<label style="flex:1;text-align:center;padding:9px 4px;border-radius:10px;background:var(--g100);font-size:13px;font-weight:800;"><input type="radio" name="${n}" value="${o[0]}" ${i === 0 ? 'checked' : ''} style="display:none" onchange="dxPick('${n}')"><span>${esc(o[1])}</span></label>`).join('')}</div>`;
+  let h = '';
+  if (type === 'weight') h = ph('dxph', [['pre', dt('pre')], ['post', dt('post')], ['daily', dt('daily')]]) + f('dx-f-kg', dt('kg'), 0.1);
+  else if (type === 'bp') h = ph('dxph', [['pre', dt('pre')], ['post', dt('post')]]) + f('dx-f-sys', dt('sys')) + f('dx-f-dia', dt('dia')) + f('dx-f-hr', dt('hr'));
+  else if (type === 'fluid') h = f('dx-f-ml', dt('ml'), 10);
+  else if (type === 'access') h = `<div style="margin-top:10px;font-size:13px;color:var(--g600);font-weight:700;">${esc(dt('thrill'))}</div>` + ph('dxth', [['ok', dt('tOk')], ['weak', dt('tWeak')], ['none', dt('tNone')]]) + `<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:14px;">` + [['bleeding', 'bleed'], ['swelling', 'swell'], ['redness', 'red'], ['pain', 'pain']].map(([k, l]) => `<label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="dx-f-${k}">${esc(dt(l))}</label>`).join('') + `</div>`;
+  else if (type === 'lab') h = f('dx-f-k', dt('k'), 0.1) + f('dx-f-p', dt('p'), 0.1) + f('dx-f-cr', dt('cr'), 0.1);
+  document.getElementById('dx-modal-title').textContent = dt(({ weight: 'w', bp: 'b', fluid: 'f', access: 'a', lab: 'l' })[type]);
+  document.getElementById('dx-modal-body').innerHTML = h;
+  document.getElementById('dx-modal-ok').textContent = dt('submit'); document.getElementById('dx-modal-cancel').textContent = dt('cancel');
+  document.getElementById('dx-modal').style.display = 'flex';
+  document.querySelectorAll('#dx-modal-body input[type=radio]').forEach(x => { if (x.checked) dxPick(x.name); });
+}
+function dxPick(n) { document.querySelectorAll(`#dx-modal-body input[name="${n}"]`).forEach(x => { const s = x.nextElementSibling; s.parentElement.style.background = x.checked ? 'var(--blue-m)' : 'var(--g100)'; s.parentElement.style.color = x.checked ? 'white' : 'var(--g700)'; }); }
+function dxModalClose() { document.getElementById('dx-modal').style.display = 'none'; }
+async function dxSubmit() {
+  const n = id => { const x = document.getElementById(id); return x && x.value !== '' ? Number(x.value) : null; };
+  const rv = nm => { const x = document.querySelector(`#dx-modal-body input[name="${nm}"]:checked`); return x ? x.value : null; };
+  const type = dxFormType; let d = { type };
+  if (type === 'weight') d = { type, phase: rv('dxph'), kg: n('dx-f-kg') };
+  else if (type === 'bp') d = { type, phase: rv('dxph'), sys: n('dx-f-sys'), dia: n('dx-f-dia'), hr: n('dx-f-hr') };
+  else if (type === 'fluid') d = { type, ml: n('dx-f-ml') };
+  else if (type === 'access') { d = { type, thrill: rv('dxth') }; for (const k of ['bleeding', 'swelling', 'redness', 'pain']) d[k] = document.getElementById('dx-f-' + k).checked; }
+  else if (type === 'lab') d = { type, k: n('dx-f-k'), phos: n('dx-f-p'), cr: n('dx-f-cr') };
+  const bad = (type === 'weight' && (d.kg == null || d.kg < 20 || d.kg > 250)) || (type === 'bp' && (d.sys == null || d.dia == null || d.sys <= d.dia || d.sys > 300 || d.dia < 30)) || (type === 'fluid' && (d.ml == null || d.ml < 10 || d.ml > 3000)) || (type === 'lab' && d.k == null && d.phos == null && d.cr == null);
+  if (bad) { showToast(dt('bad')); return; }
+  dxModalClose(); await dxSend(d);
+}
+async function dxSession() { await dxSend({ type: 'session' }); }
+async function dxSend(d) {
+  if (!dxState || !dxState.enabled) return;
+  const ok = await postToServer('/dialysis/log', d);
+  if (!ok) showToast(dt('noNet')); else showToast(dt('ok'));
+  await dxLoad();
+}
+
 </script>
 </body>
 </html>
