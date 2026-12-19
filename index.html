@@ -9881,15 +9881,17 @@ function setAvatarEl(el, p, emoji, withBadge) {
   if (!ph) { el.textContent = emoji; return; }
   el.innerHTML = '<img src="' + ph + '" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">';
 }
-function pickProfilePhoto(idx) {
+function pickProfilePhoto(idx, anchor) {
   if (typeof FAMILY_MODE !== 'undefined' && FAMILY_MODE) return;
   if (idx === undefined || idx === null || !careProfiles[idx]) return;
   let inp = document.getElementById('prof-photo-input');
   if (!inp) {
-    inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.id = 'prof-photo-input'; inp.style.display = 'none';
+    inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.id = 'prof-photo-input';
     document.body.appendChild(inp);
   }
   inp.value = '';
+  const ar = (anchor || document.getElementById('profile-hero-avatar') || document.body).getBoundingClientRect();
+  inp.style.cssText = 'position:fixed;left:' + ar.left + 'px;top:' + ar.top + 'px;width:' + Math.max(ar.width, 1) + 'px;height:' + Math.max(ar.height, 1) + 'px;opacity:0;pointer-events:none;z-index:-1;';
   inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) setProfilePhotoFromFile(idx, f); };
   inp.click();
 }
@@ -9930,15 +9932,18 @@ function openPhotoMenu() {
   if (typeof FAMILY_MODE !== 'undefined' && FAMILY_MODE) return;
   const p = careProfiles[activeProfileIdx]; if (!p) return;
   const old = document.getElementById('photo-menu'); if (old) old.remove();
-  const has = !!profPhoto(p);
+  const av = document.getElementById('profile-hero-avatar'); if (!av) return;
+  const r = av.getBoundingClientRect(), has = !!profPhoto(p);
   const m = document.createElement('div'); m.id = 'photo-menu';
-  m.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.45);display:flex;align-items:flex-end;justify-content:center;';
-  const btn = (label, color) => '<button style="display:block;width:100%;padding:16px;border:none;background:#fff;font-size:17px;font-weight:700;color:' + color + ';border-top:1px solid #eee;font-family:inherit;">' + label + '</button>';
-  m.innerHTML = '<div style="width:100%;max-width:480px;background:#fff;border-radius:18px 18px 0 0;overflow:hidden;padding-bottom:12px;">' +
-    btn(xz(has ? '更換照片' : '設定照片'), '#2B6CB0') + (has ? btn(xz('移除照片'), '#C53030') : '') + btn(t('cancel_btn'), '#4A5568') + '</div>';
+  m.style.cssText = 'position:fixed;inset:0;z-index:99999;background:transparent;';
+  const W = 190, left = Math.max(8, Math.min(r.left, window.innerWidth - W - 8));
+  const btn = (label, color) => '<button style="display:block;width:100%;padding:13px 16px;border:none;background:#fff;text-align:left;font-size:15px;font-weight:700;color:' + color + ';border-top:1px solid #eee;font-family:inherit;cursor:pointer;">' + label + '</button>';
+  m.innerHTML = '<div style="position:absolute;left:' + left + 'px;top:' + (r.bottom + 10) + 'px;width:' + W + 'px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,0.28);">' +
+    '<div style="position:absolute;left:' + Math.max(14, r.left + r.width / 2 - left - 7) + 'px;top:-7px;width:14px;height:14px;background:#fff;transform:rotate(45deg);"></div>' +
+    '<div style="position:relative;">' + btn(xz(has ? '更換照片' : '設定照片'), '#2B6CB0') + (has ? btn(xz('移除照片'), '#C53030') : '') + btn(t('cancel_btn'), '#4A5568') + '</div></div>';
   const bs = m.querySelectorAll('button');
   m.onclick = e => { if (e.target === m) m.remove(); };
-  bs[0].onclick = () => { m.remove(); pickProfilePhoto(activeProfileIdx); };
+  bs[0].onclick = () => { m.remove(); pickProfilePhoto(activeProfileIdx, av); };
   if (has) { bs[1].onclick = () => { m.remove(); applyProfilePhoto(activeProfileIdx, ''); }; bs[2].onclick = () => m.remove(); }
   else bs[1].onclick = () => m.remove();
   document.body.appendChild(m);
