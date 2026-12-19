@@ -339,16 +339,16 @@ body.fs-xlarge .page > *{zoom:1.18;}
 #dx-print{display:none;}
 @media print{html,body{background:#fff !important;height:auto !important;overflow:visible !important;}body>*:not(#dx-print){display:none !important;}#dx-print{display:block !important;position:static;font-family:'Noto Sans TC','PingFang TC',sans-serif;color:#000;padding:0;}@page{size:A4;margin:14mm;}}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px;padding:0 22px 16px;}
-.fcard{background:var(--white);border-radius:16px;padding:19px 12px 17px;cursor:pointer;border:none;
+.fcard{background:var(--white);border-radius:18px;padding:calc(27px*var(--fcs,1)) calc(14px*var(--fcs,1)) calc(25px*var(--fcs,1));cursor:pointer;border:none;
   text-align:left;box-shadow:var(--sh);transition:transform 0.15s,box-shadow 0.15s;
   font-family:var(--font);position:relative;overflow:hidden;
-  display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:10px;align-items:center;}
+  display:grid;grid-template-columns:calc(48px*var(--fcs,1)) minmax(0,1fr);column-gap:calc(12px*var(--fcs,1));align-items:center;}
 .fcard>*:not(.fc-icon):not(.fc-bar){grid-column:2;min-width:0;}
 .fcard:active{transform:scale(0.96);box-shadow:none;}
 .fc-bar{position:absolute;top:0;left:0;right:0;height:4px;border-radius:16px 16px 0 0;}
-.fc-icon{font-size:32px;margin:0;display:block;grid-column:1;grid-row:1 / span 3;line-height:1;text-align:center;}
-.fc-t{font-size:15px;font-weight:800;color:var(--g700);line-height:1.25;}
-.fc-s{font-size:11.5px;color:var(--g500);margin-top:2px;line-height:1.3;display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;}
+.fc-icon{font-size:calc(40px*var(--fcs,1));margin:0;display:block;grid-column:1;grid-row:1 / span 3;line-height:1;text-align:center;}
+.fc-t{font-size:calc(17px*var(--fcs,1));font-weight:800;color:var(--g700);line-height:1.25;}
+.fc-s{font-size:calc(13px*var(--fcs,1));color:var(--g500);margin-top:2px;line-height:1.3;display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;}
 .badge-r{background:var(--red);color:white;font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;margin-left:0;white-space:nowrap;}
 
 
@@ -1744,6 +1744,7 @@ body.fs-xlarge .page [style*="font-size:11px"]{font-size:12px !important;}
               <button onclick="selectNotify(this)" data-val="bp" class="profile-opt" data-i18n="notify_bp">❤️ 血壓異常</button>
               <button onclick="selectNotify(this)" data-val="med" class="profile-opt" data-i18n="notify_med">💊 未服藥</button>
               <button onclick="selectNotify(this)" data-val="dx" class="profile-opt" data-i18n="notify_dx">🩺 洗腎</button>
+              <button onclick="selectNotify(this)" data-val="plan" class="profile-opt" data-i18n="notify_plan">📅 喘息計畫</button>
             </div>
           </div>
           <div style="display:flex;gap:10px;margin-top:4px;">
@@ -3494,7 +3495,7 @@ async function openMembersPanel() {
   h += '<button onclick="document.getElementById(\'members-overlay\').remove()" style="margin-top:16px;width:100%;padding:12px;border-radius:12px;border:none;background:var(--blue-m);color:white;font-weight:800;font-size:14px;cursor:pointer;font-family:var(--font);">關閉</button></div>';
   ov.innerHTML = h;
 }
-const NT_LABEL = { sos: '🆘 SOS', med: '💊 用藥', stress: '🧠 壓力', bp: '❤️ 血壓', dx: '🩺 洗腎' };
+const NT_LABEL = { sos: '🆘 SOS', med: '💊 用藥', stress: '🧠 壓力', bp: '❤️ 血壓', dx: '🩺 洗腎', plan: '📅 喘息計畫' };
 function notifyEditHtml(m) {
   const c = (authState.contactList || []).find(x => x.id === m.id); if (!c || !canEditAutoContact(c)) return '';
   const on = c.notifyTypes && c.notifyTypes.length ? c.notifyTypes : ['sos'];
@@ -3505,7 +3506,7 @@ function notifyEditHtml(m) {
     + '<div>LINE ID（選填，自己設定的那個）</div><input id="' + id + '-lid" value="' + esc(c.lineId || '') + '" placeholder="例：louis0905" autocomplete="off" style="' + fld + '">'
     + '<div style="margin-top:8px;">電話（選填，緊急時可以直接撥打）</div><input id="' + id + '-ph" value="' + esc(c.phone || '') + '" inputmode="tel" placeholder="例：0912-345-678" autocomplete="off" style="' + fld + '">'
     + '<div style="margin-top:8px;">要收到的通知（至少選一項）</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">'
-    + ['sos', 'med', 'stress', 'bp', 'dx'].map(k => '<label style="display:flex;align-items:center;gap:4px;font-size:13px;"><input type="checkbox" class="' + id + '-cb" value="' + k + '"' + (on.includes(k) ? ' checked' : '') + '>' + NT_LABEL[k] + '</label>').join('') + '</div>'
+    + ['sos', 'med', 'stress', 'bp', 'dx', 'plan'].map(k => '<label style="display:flex;align-items:center;gap:4px;font-size:13px;"><input type="checkbox" class="' + id + '-cb" value="' + k + '"' + (on.includes(k) ? ' checked' : '') + '>' + NT_LABEL[k] + '</label>').join('') + '</div>'
     + '<button onclick="saveNotifyEdit(' + escJs(m.id) + ',' + escJs(id) + ')" style="margin-top:10px;width:100%;padding:10px;border-radius:10px;border:none;background:var(--blue-m);color:white;font-weight:800;font-size:13px;cursor:pointer;font-family:var(--font);">儲存</button></div>';
 }
 async function saveNotifyEdit(uid, id) {
@@ -5121,7 +5122,7 @@ function renderContactsList() {
     </div>`;
     return;
   }
-  const notifyLabels = { sos:'🆘SOS', stress:'🧠'+t('stress_word'), bp:'❤️'+t('bp_word'), med:'💊'+t('med_label'), dx:t('notify_dx') };
+  const notifyLabels = { sos:'🆘SOS', stress:'🧠'+t('stress_word'), bp:'❤️'+t('bp_word'), med:'💊'+t('med_label'), dx:t('notify_dx'), plan:t('notify_plan') };
   const relationEmoji = { 女兒:'👩', 兒子:'👨', 配偶:'💑', 居服員:'🏥', 其他:'👤' };
   const relationKey   = { 女兒:'rel_daughter', 兒子:'rel_son', 配偶:'rel_spouse', 居服員:'rel_caregiver', 其他:'rel_other' };
   let mi = -1;
@@ -6681,6 +6682,7 @@ const LANGS = {
     'notify_bp': '❤️ 血压异常',
     'notify_med': '💊 未服药',
     'notify_dx': '🩺 洗肾',
+    'notify_plan': '📅 喘息计划',
     'med_critical_label': '⚠️ 重要药（较早通知家属）',
     'medtag_1': '高血压药',
     'medtag_2': '降血糖药',
@@ -6827,6 +6829,7 @@ const LANGS = {
     'notify_bp': '❤️ 血壓異常',
     'notify_med': '💊 未服藥',
     'notify_dx': '🩺 洗腎',
+    'notify_plan': '📅 喘息計畫',
     'med_critical_label': '⚠️ 重要藥（較早通知家屬）',
     'medtag_1': '高血壓藥',
     'medtag_2': '降血糖藥',
@@ -7476,6 +7479,7 @@ const LANGS = {
     'notify_bp': '❤️ 血压异常',
     'notify_med': '💊 未服药',
     'notify_dx': '🩺 洗肾',
+    'notify_plan': '📅 喘息计划',
     'med_critical_label': '⚠️ 重要药（较早通知家属）',
     'medtag_1': '高血压药',
     'medtag_2': '降血糖药',
@@ -7685,6 +7689,7 @@ const LANGS = {
     'notify_bp': '❤️ Abnormal na presyon',
     'notify_med': '💊 Hindi pa umiinom ng gamot',
     'notify_dx': '🩺 Cuci darah',
+    'notify_plan': '📅 Jadwal perawatan',
     'med_critical_label': '⚠️ Mahalagang gamot (maagang aabisuhan ang pamilya)',
     'medtag_1': 'Gamot sa altapresyon',
     'medtag_2': 'Gamot sa diabetes',
@@ -7863,6 +7868,7 @@ const LANGS = {
     'notify_bp': '❤️ Tekanan darah abnormal',
     'notify_med': '💊 Belum minum obat',
     'notify_dx': '🩺 Cuci darah',
+    'notify_plan': '📅 Jadwal perawatan',
     'med_critical_label': '⚠️ Obat penting (keluarga diberi tahu lebih awal)',
     'medtag_1': 'Obat hipertensi',
     'medtag_2': 'Obat diabetes',
@@ -8267,6 +8273,7 @@ const LANGS = {
     'notify_bp': '❤️ Huyết áp bất thường',
     'notify_med': '💊 Chưa uống thuốc',
     'notify_dx': '🩺 Chạy thận',
+    'notify_plan': '📅 Kế hoạch chăm sóc',
     'med_critical_label': '⚠️ Thuốc quan trọng (báo gia đình sớm hơn)',
     'medtag_1': 'Thuốc huyết áp',
     'medtag_2': 'Thuốc tiểu đường',
@@ -9813,8 +9820,7 @@ function dxForm() {
     + `<div style="${sec}">${esc(dt('accOpt'))}</div><div style="font-size:12px;color:var(--g500);margin-top:2px;">${esc(dt('accHint'))}</div>`
     + `<div style="font-size:12px;color:var(--g600);margin-top:8px;">${esc(dt('thrill'))}</div>` + chips('dxth', [['ok', dt('tOk')], ['weak', dt('tWeak')], ['none', dt('tNone')]], null)
     + `<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:14px;">` + [['bleeding', 'bleed'], ['swelling', 'swell'], ['redness', 'red'], ['pain', 'pain']].map(([k, l]) => `<label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="dx-f-${k}">${esc(dt(l))}</label>`).join('') + `</div>`
-    + `<div style="${sec}">${esc(dt('labOpt'))}</div><div style="display:flex;gap:8px;"><div style="flex:1;">${f('dx-f-k', dt('k'), 0.1)}</div><div style="flex:1;">${f('dx-f-p', dt('p'), 0.1)}</div><div style="flex:1;">${f('dx-f-cr', 'Cr', 0.1)}</div></div>`
-    + `<label style="display:flex;align-items:center;gap:8px;margin-top:16px;font-size:15px;font-weight:800;color:#276749;"><input type="checkbox" id="dx-f-session" style="width:20px;height:20px;">${esc(dt('sessionChk'))}</label>`;
+    + `<div style="${sec}">${esc(dt('labOpt'))}</div><div style="display:flex;gap:8px;"><div style="flex:1;">${f('dx-f-k', dt('k'), 0.1)}</div><div style="flex:1;">${f('dx-f-p', dt('p'), 0.1)}</div><div style="flex:1;">${f('dx-f-cr', 'Cr', 0.1)}</div></div>`;
   document.getElementById('dx-modal-title').textContent = dt('formT');
   document.getElementById('dx-modal-body').innerHTML = h;
   document.getElementById('dx-modal-ok').textContent = dt('submit'); document.getElementById('dx-modal-cancel').textContent = dt('cancel');
@@ -9842,7 +9848,6 @@ function dxBuildEntries() {
   if (ml != null) { if (ml < 10 || ml > 3000) return { err: 'bad' }; out.push({ type: 'fluid', ml }); }
   if (th || sym.length) { if (!th) return { err: 'thrillNeed' }; const d = { type: 'access', thrill: th }; for (const x of ['bleeding', 'swelling', 'redness', 'pain']) d[x] = sym.includes(x); out.push(d); }
   if (k != null || phos != null || cr != null) out.push({ type: 'lab', k, phos, cr });
-  if (document.getElementById('dx-f-session').checked) out.push({ type: 'session' });
   if (!out.length) return { err: 'nothing' };
   return { list: out };
 }
@@ -9864,6 +9869,26 @@ async function dxSend(d) {
   await dxLoad();
 }
 
+
+function fitQuickCards() {
+  const g = document.querySelector('#p-home .grid2'), nav = document.querySelector('.bnav');
+  if (!g || !nav || !g.offsetParent) return;
+  let sc = 1; g.style.setProperty('--fcs', sc);
+  for (let i = 0; i < 12; i++) {
+    const cards = [...g.children].filter(e => e.offsetParent), last = cards[cards.length - 1];
+    if (!last || last.getBoundingClientRect().bottom <= nav.getBoundingClientRect().top - 10) break;
+    sc = Math.round((sc - 0.05) * 100) / 100; if (sc < 0.7) { sc = 0.7; g.style.setProperty('--fcs', sc); break; }
+    g.style.setProperty('--fcs', sc);
+  }
+}
+let fitQT = null;
+function fitQuickSoon() { clearTimeout(fitQT); fitQT = setTimeout(fitQuickCards, 80); }
+window.addEventListener('resize', fitQuickSoon);
+window.addEventListener('load', () => {
+  fitQuickSoon();
+  const h = document.getElementById('p-home'); if (h) new MutationObserver(fitQuickSoon).observe(h, { childList: true, characterData: true, subtree: true });
+  const hp = document.getElementById('p-home'); if (hp) new MutationObserver(fitQuickSoon).observe(hp, { attributes: true, attributeFilter: ['class'] });
+});
 </script>
 </body>
 </html>
