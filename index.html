@@ -3870,8 +3870,42 @@ async function checkServer() {
         localStorage.setItem(DB_KEY, JSON.stringify(sd));
         console.log('✅ 已從伺服器同步資料');
       }
-      if (!FAMILY_MODE && Array.isArray(localMeds) && JSON.stringify(localMeds) !== serverMeds) {
-        postToServer('/meds', { meds: localMeds });
+      if (!FAMILY_MODE && sd && Array.isArray(sd.plans) && JSON.stringify(sd.plans) !== JSON.stringify(plans)) {
+        plans = sd.plans.slice();
+        nextPlanId = plans.length ? Math.max(...plans.map(p => p.id || 0)) + 1 : 1;
+        try { renderRespite(); } catch(e) {}
+      }
+      if (!FAMILY_MODE && sd) {
+        const svList = Array.isArray(sd.meds) ? sd.meds : [];
+        const mk = m => (m.name || '') + '|' + (m.time || '');
+        let dirty = false, base = null;
+        try { dirty = localStorage.getItem('yinan_meds_dirty') === '1'; base = JSON.parse(localStorage.getItem('yinan_meds_base') || 'null'); } catch(e) {}
+        const serverRaw = (json.data && Array.isArray(json.data.meds)) ? json.data.meds : [];
+        if (dirty && Array.isArray(localMeds)) {
+          const mine = new Set(localMeds.map(mk)), seen = new Set((base || []).map(mk));
+          const others = serverRaw.filter(m => !mine.has(mk(m)) && !seen.has(mk(m)));
+          const merged = localMeds.concat(others);
+          if (JSON.stringify(merged) !== JSON.stringify(serverRaw)) {
+            let nid = merged.length ? Math.max(...merged.map(m => m.id || 0)) + 1 : 1;
+            const used = new Set();
+            merged.forEach(m => { if (used.has(m.id)) m.id = nid++; used.add(m.id); });
+            dbSet('meds', merged);
+            medList = merged.map(m => ({ id: m.id, name: m.name, dose: m.dose, time: m.time, critical: !!m.critical, taken: false }));
+            const ok = await postToServer('/meds', { meds: merged });
+            if (ok) { try { localStorage.setItem('yinan_meds_dirty', '0'); localStorage.setItem('yinan_meds_base', JSON.stringify(merged)); } catch(e) {} }
+          } else { try { localStorage.setItem('yinan_meds_dirty', '0'); localStorage.setItem('yinan_meds_base', JSON.stringify(serverRaw)); } catch(e) {} }
+          try { if (document.getElementById('med-list')) renderMedPage(); } catch(e) {}
+        } else if (serverRaw.length) {
+          try { localStorage.setItem('yinan_meds_base', JSON.stringify(serverRaw)); } catch(e) {}
+          if (JSON.stringify(medListForSave()) !== JSON.stringify(serverRaw.map(m => ({ id: m.id, name: m.name, dose: m.dose, time: m.time, critical: !!m.critical })))) {
+            const takenSet = new Set(medList.filter(m => m.taken).map(mk));
+            medList = serverRaw.map(m => ({ id: m.id, name: m.name, dose: m.dose, time: m.time, critical: !!m.critical, taken: takenSet.has(mk(m)) }));
+            nextMedId = medList.length ? Math.max(...medList.map(m => m.id)) + 1 : 1;
+            try { renderMedPage(); } catch(e) {}
+          }
+        } else if (Array.isArray(localMeds) && localMeds.length) {
+          postToServer('/meds', { meds: localMeds }).then(ok => { if (ok) { try { localStorage.setItem('yinan_meds_base', JSON.stringify(localMeds)); } catch(e) {} } });
+        }
       }
       if (keepLocalProfile) postToServer('/profile', { ...localProfile, event: 'synced' }).then(ok => { if (ok) markProfileDirty(false); });
 
@@ -4112,7 +4146,11 @@ function dbInit() {
   }
 
   checkServer();
-  setInterval(checkServer, 30000);
+  let syncBusy = false;
+  const syncNow = async () => { if (syncBusy || document.hidden) return; syncBusy = true; try { await checkServer(); } finally { syncBusy = false; } };
+  setInterval(syncNow, 8000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
+  window.addEventListener('focus', syncNow);
 }
 
 function enterApp() {
@@ -4421,7 +4459,8 @@ function medListForSave() { return medList.map(m => ({ id: m.id, name: m.name, d
 function saveMeds() {
   const list = medListForSave();
   dbSet('meds', list);
-  postToServer('/meds', { meds: list });
+  try { localStorage.setItem('yinan_meds_dirty', '1'); } catch(e) {}
+  postToServer('/meds', { meds: list }).then(ok => { if (ok) { try { localStorage.setItem('yinan_meds_dirty', '0'); localStorage.setItem('yinan_meds_base', JSON.stringify(list)); } catch(e) {} } });
 }
 
 const MED_PRESETS = [
